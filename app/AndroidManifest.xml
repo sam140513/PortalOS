@@ -112,6 +112,13 @@
             android:taskAffinity="com.custom.myoslauncher.settings"
             android:screenOrientation="portrait" />
         <activity
+            android:name=".IpaStoreActivity"
+            android:exported="false"
+            android:label="@string/ipa_store_title"
+            android:theme="@style/Theme.Idroid"
+            android:taskAffinity="com.custom.myoslauncher.settings"
+            android:screenOrientation="portrait" />
+        <activity
             android:name=".SetupActivity"
             android:exported="false"
             android:theme="@style/Theme.Idroid"

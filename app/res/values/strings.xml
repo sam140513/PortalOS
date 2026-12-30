@@ -179,6 +179,10 @@
     <string name="notification_channel">Firmware download</string>
     <string name="notification_title">Downloading the iOS firmware</string>
     <!-- Installing an IPA file shared to iDroid or opened with it (InstallActivity, Installer). -->
+    <string name="ipa_store_title">App Store (Open-Source IPAs)</string>
+    <string name="ipa_store_detail">Browse and install verified open-source .ipa apps or add AltStore/direct URLs</string>
+    <string name="ipa_store_disclaimer">Fetches unencrypted open-source releases directly from official GitHub repos or your own URLs/AltStore source.json feeds. Encrypted App Store downloads cannot run. Tap Settings → Apps and files → Install history to view progress.</string>
+    <string name="ipa_store_queued">Queued %1$s for installation into iOS</string>
     <string name="ipa_pick">Install IPA</string>
     <string name="ipa_pick_detail">Choose a local .ipa or .tipa file to install in %1$s</string>
     <string name="share_install">PortalOS Assistant</string>

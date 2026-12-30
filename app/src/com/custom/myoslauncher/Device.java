@@ -306,9 +306,6 @@ enum Device {
         }
         // Without a --phone-display option iOS has the iPhone 14's screen.
         int width = display == null ? 1170 : display.width, height = display == null ? 2532 : display.height;
-        // Pixel-perfect, a smaller picture has a margin all around it.
-        if (width < Math.min(real.x, real.y) && c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE)
-                .getBoolean(PhoneDisplay.PIXEL_PERFECT, false)) return null;
         return PhoneDisplay.cameraHole(width, height, display == null ? 3 : display.scale,
                 navigationRoom(c, d, Math.max(real.x, real.y)), d.getRotation(), real.x, real.y,
                 hole.left, hole.top, hole.right, hole.bottom, rectangle);

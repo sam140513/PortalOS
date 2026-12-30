@@ -221,7 +221,6 @@ class DisplayActivity : ScreenActivity() {
         offersImmersive = offersImmersive || Device.offersImmersive(c)
         if (offersImmersive)
             switch(R.string.phone_immersive, R.string.phone_immersive_detail, prefs, PhoneDisplay.IMMERSIVE)
-        switch(R.string.phone_pixel_perfect, R.string.phone_pixel_perfect_detail, prefs, PhoneDisplay.PIXEL_PERFECT)
         switch(R.string.settings_lock_screen, R.string.settings_lock_screen_detail, panel, LockScreen.LOCK_PREF)
         val lockMode = MyOsLockOverlay.mode(c)
         val lockOptions = listOf(

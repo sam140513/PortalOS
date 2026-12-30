@@ -113,6 +113,41 @@ final class Installer {
         });
     }
 
+    /**
+     * Installs a local IPA/TIPA file downloaded by IpaStoreActivity straight through the
+     * existing worker queue and deletes the temp file afterward once unpacked.
+     */
+    static void installFromStore(Context c, File ipaFile, String displayName, Runnable onDone) {
+        Context app = c.getApplicationContext();
+        Device device = Device.current(app);
+        if (!device.supportsIpa()) {
+            toast(app, app.getString(R.string.ipa_phone_only));
+            ipaFile.delete();
+            if (onDone != null) new Handler(Looper.getMainLooper()).post(onDone);
+            return;
+        }
+        File home = device.home(app);
+        String name = (displayName != null && !displayName.isEmpty()) ? displayName : ipaFile.getName();
+        run(home, () -> {
+            try {
+                InstallJobs store = new InstallJobs(home);
+                try { store.recover(); }
+                catch (IOException e) { Log.w(TAG, "Cannot recover earlier IPA jobs", e); }
+                InstallJobs.Job job = new InstallJobs.Job(InstallJobs.newId(), name);
+                store.save(job, "queued", "");
+                install(app, store, job, Uri.fromFile(ipaFile));
+                store.recover();
+                toast(app, app.getString(R.string.ipa_store_queued, name));
+            } catch (IOException | RuntimeException e) {
+                Log.e(TAG, "Cannot install store IPA", e);
+                toast(app, app.getString(R.string.ipa_status_error));
+            } finally {
+                ipaFile.delete();
+                if (onDone != null) new Handler(Looper.getMainLooper()).post(onDone);
+            }
+        });
+    }
+
     /** Serialize extraction and cleanup on the same worker, even for multi-file shares. */
     static void handle(Activity activity, Intent intent) {
         if (intent == null || !ACTION.equals(intent.getAction()) || intent.getClipData() == null) return;

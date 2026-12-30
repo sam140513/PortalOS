@@ -979,11 +979,11 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     }
 
     private void refreshPixelPerfect(SharedPreferences prefs) {
-        boolean enabled = prefs.getBoolean(PhoneDisplay.PIXEL_PERFECT, false);
-        if (enabled == pixelPerfect) return;
-        cancelTouches();
-        pixelPerfect = enabled;
-        syncRotation();
+        // Pixel-perfect option removed: always fill the display cleanly with no small-box borders.
+        if (prefs.getBoolean(PhoneDisplay.PIXEL_PERFECT, false)) {
+            prefs.edit().remove(PhoneDisplay.PIXEL_PERFECT).apply();
+        }
+        pixelPerfect = false;
     }
 
     void setAboveNavigationBar(boolean above) {
@@ -1034,8 +1034,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             if (w >= 2 * panelWidth) w = (float) Math.floor(w / panelWidth) * panelWidth;
         }
         h = w / displayAspect;
-        boolean nativeSize = pixelPerfect && frameWidth > 0 && frameHeight > 0
-                && frameWidth <= width && frameHeight <= height;
+        boolean nativeSize = false;
         if (nativeSize) {
             w = frameWidth;
             h = frameHeight;
