@@ -22,13 +22,13 @@ val version = Properties().apply {
 layout.buildDirectory = rootDir.resolve("build/gradle/app")
 
 android {
-    namespace = "dev.idroid.panel"
+    namespace = "com.custom.myoslauncher"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "dev.idroid.panel"
+        applicationId = "com.custom.myoslauncher"
         minSdk = 26
         targetSdk = 37
         versionName = version.getProperty("name", "0.0-unknown")

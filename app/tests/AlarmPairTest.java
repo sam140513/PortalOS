@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package dev.idroid.panel;
+package com.custom.myoslauncher;
 
-import dev.idroid.panel.AlarmPair.Change;
-import dev.idroid.panel.AlarmPair.Row;
+import com.custom.myoslauncher.AlarmPair.Change;
+import com.custom.myoslauncher.AlarmPair.Row;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;

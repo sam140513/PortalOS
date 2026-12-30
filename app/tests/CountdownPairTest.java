@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package dev.idroid.panel;
+package com.custom.myoslauncher;
 
-import dev.idroid.panel.CountdownPair.Reading;
-import static dev.idroid.panel.CountdownPair.*;
+import com.custom.myoslauncher.CountdownPair.Reading;
+import static com.custom.myoslauncher.CountdownPair.*;
 
 public class CountdownPairTest {
     private static final Reading EMPTY_ROW = new Reading(EMPTY, 0, 0, 0, 0);

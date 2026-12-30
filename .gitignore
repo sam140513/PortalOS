@@ -1,5 +1,8 @@
 /work/
 /build/
+/*.apk
+*.ipsw
+*.aea
 __pycache__/
 .DS_Store
 /.gradle/

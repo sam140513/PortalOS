@@ -221,6 +221,22 @@ if [ -d build/guest-installer/share ]; then
 fi
 # The app's own license, for the settings' license page.
 mkdir -p "$O/assets" && cp LICENSE "$O/assets/LICENSE"
+# Optional prebuilt unmodified GPL GPU/driver/guest bundles from a verified release APK
+# (for Windows builds without macOS/Xcode or Rust). Never overwrites binaries built above.
+if [ -d build/prebuilt-v0.14.1 ]; then
+  echo "build-apk.sh: overlaying verified v0.14.1 GPU/driver/guest bundles from build/prebuilt-v0.14.1"
+  mkdir -p "$O/lib/arm64-v8a" "$O/assets"
+  if [ -d build/prebuilt-v0.14.1/lib/arm64-v8a ]; then
+    cp -rn build/prebuilt-v0.14.1/lib/arm64-v8a/. "$O/lib/arm64-v8a/"
+  fi
+  if [ -d build/prebuilt-v0.14.1/assets ]; then
+    cp -rn build/prebuilt-v0.14.1/assets/. "$O/assets/"
+  fi
+  if [ -f build/prebuilt-v0.14.1/NOTICES-v0.14.1.txt ]; then
+    printf '\n== Prebuilt v0.14.1 GPU/driver/guest third-party notices ==\n' >> "$O/assets/NOTICES.txt"
+    cat build/prebuilt-v0.14.1/NOTICES-v0.14.1.txt >> "$O/assets/NOTICES.txt"
+  fi
+fi
 # Tag names and overridden version names can hide the packaging revision.
 # Exclude all tags so even an exact tag gives the full object ID. An unpacked
 # archive inside another checkout must not pick up its parent's revision.
@@ -230,7 +246,7 @@ fi
 # One signing key for every build, so a new build installs over the last one.
 KS=build/debug.keystore
 [ -f "$KS" ] || keytool -genkeypair -keystore "$KS" -storepass android -keypass android -alias debug -keyalg RSA \
-  -keysize 2048 -validity 10000 -dname "CN=iDroid debug" >/dev/null 2>&1
+  -keysize 2048 -validity 10000 -dname "CN=PortalOS debug" >/dev/null 2>&1
 # Both names of the SDK's path: Gradle refuses two that differ.
 ANDROID_HOME="$SDK" ANDROID_SDK_ROOT="$SDK" ./gradlew :app:assembleRelease :app:hostClasses
 APK=build/gradle/app/outputs/apk/release/app-release.apk

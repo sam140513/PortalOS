@@ -36,6 +36,7 @@
 #include "aks.h"
 #include "acm.h"
 #include "acm_password.h"
+#include "aks_passcode.h"
 #include "amfi.h"
 #include "backlight.h"
 #include "battery.h"
@@ -2523,6 +2524,12 @@ struct AcmState {
   acm::SharedContexts contexts;
 };
 AcmState* g_acm;
+struct AksPasscodeState {
+  shm::Lock lock;
+  aks::passcode::State state;
+  char path[512];
+};
+AksPasscodeState* g_aks_passcode;
 struct NotificationHeader {
   uint32_t size, type;
   uint64_t refs[8];
@@ -7406,7 +7413,7 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
       // a password's length.
       const bool credential = cls == "AppleCredentialManager";
       const bool redact_body = (cls == "AppleKeyStore" &&
-                                (selector == 10 || selector == 11 || selector == 43)) ||
+                                (selector == 8 || selector == 9 || selector == 10 || selector == 11 || selector == 14 || selector == 43)) ||
                                credential;
       if (log_on(Log::kMissing) && !gpu_call && !frame_call) {
         if (!redact_body) {
@@ -7922,10 +7929,33 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           obytes[kResult] = command == kGetKeyFromIndex ? kKeyIndexRangeError : kKeyNotFound;
         }
       } else if (cls == "AppleKeyStore" && selector == 7 && scalar_out >= 1) {
-        // aks_get_lock_state(handle) -> keybag state bits: locked 1, no passcode set 2,
-        // has been unlocked since boot 4. A phone without a passcode: its keybag is open
-        // from boot on (what waits for "first unlock" goes ahead).
-        oscal[0] = 2 | 4;
+        // aks_get_lock_state(handle) -> live software PIN state (defaults to 2 | 4 when unset).
+        if (g_aks_passcode) {
+          shm::Hold hold(g_aks_passcode->lock);
+          oscal[0] = g_aks_passcode->state.lock_state_bits();
+        } else {
+          oscal[0] = aks::passcode::kLockBitNoPasscode | aks::passcode::kLockBitUnlockedSinceBoot;
+        }
+      } else if (cls == "AppleKeyStore" && selector == 8) {
+        // Software aks_lock_device: locks only when a software passcode is configured.
+        if (g_aks_passcode) {
+          shm::Hold hold(g_aks_passcode->lock);
+          g_aks_passcode->state.lock();
+        }
+        out.ret = aks::kReturnSuccess;
+      } else if (cls == "AppleKeyStore" && selector == 9) {
+        // Software aks_unlock_device: verifies secret bytes against salted PBKDF2-SHA512 verifier.
+        bool ok = true;
+        if (g_aks_passcode) {
+          shm::Hold hold(g_aks_passcode->lock);
+          ok = g_aks_passcode->state.unlock(
+              reinterpret_cast<const uint8_t*>(inband.data()), inband.size());
+        }
+        if (!ok) {
+          out.ret = aks::kReturnError;
+          return true;
+        }
+        out.ret = aks::kReturnSuccess;
       } else if (cls == "AppleKeyStore" && selector == 10) {
         // aks_wrap_key(handle, class, [flags]; inband=key) -> wrapped key, class.
         const int32_t handle = !scalars.empty() ? static_cast<int32_t>(scalars[0]) : 0;
@@ -7960,7 +7990,13 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         // aks_get_device_state(handle) returns a DER SET of key/value SEQUENCEs.
         // MobileKeyBag reads the integer "sls" as the device lock state. On a device
         // without a passcode that state is 3 (disabled), distinct from selector 7's flags.
-        constexpr uint8_t state[] = {0x31, 10, 0x30, 8, 0x0c, 3, 's', 'l', 's', 0x02, 1, 3};
+        uint8_t state[12]{};
+        if (g_aks_passcode) {
+          shm::Hold hold(g_aks_passcode->lock);
+          g_aks_passcode->state.encode_device_state_der(state);
+        } else {
+          aks::passcode::State{}.encode_device_state_der(state);
+        }
         if (scalars.size() != 1 || !inband.empty() || scalar_out != 0) {
           out.ret = kIOReturnBadArgument;
           return true;
@@ -8396,6 +8432,12 @@ void set_serial(const char* serial) {
 
 void init() {
   g_acm = shm::make<AcmState>();
+  g_aks_passcode = shm::make<AksPasscodeState>();
+  if (g_aks_passcode) {
+    const std::string p = aks::passcode::store_path(path::root(), nullptr);
+    snprintf(g_aks_passcode->path, sizeof g_aks_passcode->path, "%s", p.c_str());
+    g_aks_passcode->state.init_from_disk(p);
+  }
   g_latest_motion = shm::make<LatestMotion>();
   g_latest_compass_motion = shm::make<LatestCompassMotion>();
   // On visionOS backboardd serves input while wakeboardd swaps the display.
