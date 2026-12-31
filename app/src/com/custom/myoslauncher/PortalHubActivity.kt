@@ -85,6 +85,11 @@ class PortalHubActivity : ScreenActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Device.values().none { it.installed(this) }) {
+            startActivity(Intent(this, SetupActivity::class.java))
+            finish()
+            return
+        }
         WindowBrightness.apply(this)
     }
 
@@ -141,7 +146,7 @@ class PortalHubActivity : ScreenActivity() {
             }
         } else null
 
-        Page("PortalOS", getString(R.string.back), ::finish, bar) {
+        Page("PortalOS", if (isTaskRoot) "Exit" else getString(R.string.back), ::finish, bar) {
             val overlay = LocalOverlay.current
             HeroCard(active, installed, running, freeBytes, gpuBadge, wallpaper, overlay)
             SearchField(query) { query = it }
@@ -274,30 +279,79 @@ class PortalHubActivity : ScreenActivity() {
                 Text(gpuBadge, style = Type.footnote, color = Color(0xFFCFFAFE))
             }
 
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                HeroButton(
-                    label = when {
-                        running -> "Return to iOS"
-                        installed -> "Start iOS"
-                        else -> "Set up"
-                    },
-                    bg = Color.White,
-                    fg = Color(0xFF0F172A),
-                    modifier = Modifier.weight(1f),
+            val installedIos = remember(revision) {
+                Device.values().filter { it.ios() && it.installed(this@PortalHubActivity) }
+            }
+            if (installedIos.size >= 2) {
+                Text(
+                    "Choose OS to Launch",
+                    style = Type.footnote.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color.White.copy(alpha = 0.78f),
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (installed) openMain()
-                    else startActivity(Intent(this@PortalHubActivity, SetupActivity::class.java))
+                    installedIos.take(2).forEach { target ->
+                        val isActiveAndRunning = running && target == active
+                        val isSelected = target == active
+                        HeroButton(
+                            label = if (isActiveAndRunning) "Return ${target.version}" else "Start ${target.system} ${target.version}",
+                            bg = if (isSelected) Color.White else Color.White.copy(alpha = 0.18f),
+                            fg = if (isSelected) Color(0xFF0F172A) else Color.White,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            launchTarget(target, active, running, overlay)
+                        }
+                    }
                 }
-                HeroButton(
-                    label = "App Store",
-                    bg = Color.White.copy(alpha = 0.16f),
-                    fg = Color.White,
-                    modifier = Modifier.weight(1f),
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    startActivity(Intent(this@PortalHubActivity, IpaStoreActivity::class.java))
+                    HeroButton(
+                        label = "App Store",
+                        bg = Color.White.copy(alpha = 0.16f),
+                        fg = Color.White,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        startActivity(Intent(this@PortalHubActivity, IpaStoreActivity::class.java))
+                    }
+                    HeroButton(
+                        label = "Wallpapers",
+                        bg = Color.White.copy(alpha = 0.16f),
+                        fg = Color.White,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        startActivity(Intent(this@PortalHubActivity, WallpapersActivity::class.java))
+                    }
+                }
+            } else {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    HeroButton(
+                        label = when {
+                            running -> "Return to iOS"
+                            installed -> "Start iOS"
+                            else -> "Set up"
+                        },
+                        bg = Color.White,
+                        fg = Color(0xFF0F172A),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        if (installed) openMain()
+                        else startActivity(Intent(this@PortalHubActivity, SetupActivity::class.java))
+                    }
+                    HeroButton(
+                        label = "App Store",
+                        bg = Color.White.copy(alpha = 0.16f),
+                        fg = Color.White,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        startActivity(Intent(this@PortalHubActivity, IpaStoreActivity::class.java))
+                    }
                 }
             }
 
@@ -892,9 +946,52 @@ class PortalHubActivity : ScreenActivity() {
         }
     }
 
+    private fun launchTarget(target: Device, active: Device, running: Boolean, overlay: Overlay) {
+        if (target == active) {
+            openMain()
+            return
+        }
+        if (DownloadService.running() || Installer.busy()) {
+            overlay.alert(
+                "Busy",
+                getString(R.string.settings_device_busy),
+                AlertButton(getString(android.R.string.ok)),
+            )
+            return
+        }
+        if (running) {
+            overlay.alert(
+                "Switch to ${target.system} ${target.version}?",
+                "${active.system} ${active.version} is currently running. PortalOS will cleanly stop it and launch ${target.system} ${target.version}.",
+                AlertButton(getString(android.R.string.cancel)),
+                AlertButton("Stop & Launch") {
+                    if (stopping) return@AlertButton
+                    stopping = true
+                    val app = applicationContext
+                    LocationLink.stop(app)
+                    thread(name = "hub-switch-launch") {
+                        Kernel.shutdownAll(app)
+                        Device.select(app, target)
+                        runOnUiThread {
+                            stopping = false
+                            changed()
+                            openMain()
+                        }
+                    }
+                },
+            )
+            return
+        }
+        Device.select(applicationContext, target)
+        changed()
+        openMain()
+    }
+
     private fun openMain() {
-        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-        finish()
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+        )
     }
 
     private fun openSettingsPage(page: String) {

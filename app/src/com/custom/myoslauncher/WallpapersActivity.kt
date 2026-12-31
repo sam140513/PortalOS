@@ -94,22 +94,24 @@ class WallpapersActivity : ScreenActivity() {
 
     private val pickTendies = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri == null) return@registerForActivityResult
-        busyId = "import"
-        val app = applicationContext
-        thread(name = "import-tendies") {
-            val res = try {
-                contentResolver.openInputStream(uri)?.use { input ->
-                    PosterTendiesInstaller.installFromStream(app, input)
-                } ?: PosterTendiesInstaller.InstallResult(false, false, "Could not open file")
-            } catch (e: Exception) {
-                PosterTendiesInstaller.InstallResult(false, false, "Import failed: ${e.message}")
+        TargetOsPicker.pick(this, "Import .tendies wallpaper into which iOS?", forIpa = false, onPicked = { target ->
+            busyId = "import"
+            val app = applicationContext
+            thread(name = "import-tendies") {
+                val res = try {
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        PosterTendiesInstaller.installFromStream(app, input, target)
+                    } ?: PosterTendiesInstaller.InstallResult(false, false, "Could not open file")
+                } catch (e: Exception) {
+                    PosterTendiesInstaller.InstallResult(false, false, "Import failed: ${e.message}")
+                }
+                runOnUiThread {
+                    busyId = null
+                    Toast.makeText(this, res.message, Toast.LENGTH_LONG).show()
+                    if (res.ok && !res.appliedNow) promptRestart()
+                }
             }
-            runOnUiThread {
-                busyId = null
-                Toast.makeText(this, res.message, Toast.LENGTH_LONG).show()
-                if (res.ok && !res.appliedNow) promptRestart()
-            }
-        }
+        })
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -175,7 +177,9 @@ class WallpapersActivity : ScreenActivity() {
     @Composable
     private fun IosGalleryContent(overlay: Overlay) {
         val palette = LocalPalette.current
-        val hasDb = remember(revision) { PosterTendiesInstaller.database(this) != null }
+        val hasDb = remember(revision) {
+            TargetOsPicker.installedTargets(this, forIpa = false).any { PosterTendiesInstaller.database(this, it) != null }
+        }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionPill("Import .tendies", true, Modifier.weight(1f)) {
@@ -287,11 +291,18 @@ class WallpapersActivity : ScreenActivity() {
                             mark = if (isBusy) Mark.BUSY else Mark.NEXT,
                             onClick = {
                                 if (busyId != null) return@RowItem
-                                overlay.alert(
-                                    "Install \"${item.name}\" into iOS?",
-                                    "This downloads the animated .tendies wallpaper and installs it directly onto iOS's Lock Screen & Home Screen.",
-                                    AlertButton(getString(android.R.string.cancel)),
-                                    AlertButton("Install into iOS") { startDownloadInstall(item, overlay) },
+                                TargetOsPicker.pick(
+                                    this@WallpapersActivity,
+                                    "Add \"${item.name}\" to which iOS?",
+                                    forIpa = false,
+                                    onPicked = { target ->
+                                        overlay.alert(
+                                            "Install \"${item.name}\" into ${target.system} ${target.version}?",
+                                            "This downloads the animated .tendies wallpaper and installs it directly onto ${target.system} ${target.version}'s Lock Screen & Home Screen.",
+                                            AlertButton(getString(android.R.string.cancel)),
+                                            AlertButton("Install") { startDownloadInstall(item, target, overlay) },
+                                        )
+                                    },
                                 )
                             },
                         )
@@ -301,12 +312,12 @@ class WallpapersActivity : ScreenActivity() {
         }
     }
 
-    private fun startDownloadInstall(item: PosterTendiesInstaller.CatalogItem, overlay: Overlay) {
+    private fun startDownloadInstall(item: PosterTendiesInstaller.CatalogItem, target: Device, overlay: Overlay) {
         busyId = item.id
         progressText = "Starting download…"
         val app = applicationContext
         thread(name = "dl-tendies") {
-            val res = PosterTendiesInstaller.downloadAndInstall(app, item) { got, total ->
+            val res = PosterTendiesInstaller.downloadAndInstall(app, item, target) { got, total ->
                 val txt = if (total > 0) "Downloading ${got * 100 / total}%…" else "Downloading ${got / 1024} KB…"
                 runOnUiThread { progressText = txt }
             }
@@ -316,7 +327,7 @@ class WallpapersActivity : ScreenActivity() {
                 if (res.ok && !res.appliedNow) {
                     overlay.alert(
                         "Wallpaper Ready",
-                        "\"${item.name}\" is saved and will be applied directly onto iOS's Lock Screen when iOS restarts.",
+                        "\"${item.name}\" is saved for ${target.system} ${target.version} and will apply directly onto its Lock Screen when restarted.",
                         AlertButton("Later"),
                         AlertButton("Restart iOS") { restartGuest() },
                     )
@@ -348,7 +359,7 @@ class WallpapersActivity : ScreenActivity() {
     @Composable
     private fun HubWallpapersContent() {
         val preview = remember(revision, selected) { selected }
-        val installedIos = remember(revision) { Device.current(this).ios() && Device.current(this).installed(this) }
+        val hasAnyIos = remember(revision) { TargetOsPicker.installedTargets(this, forIpa = false).isNotEmpty() }
 
         Box(
             Modifier.fillMaxWidth()
@@ -373,21 +384,29 @@ class WallpapersActivity : ScreenActivity() {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionPill("Pick Photo", false, Modifier.weight(1f)) { pickPhoto.launch("image/*") }
             ActionPill("Send to iOS Files", true, Modifier.weight(1f)) {
-                if (!installedIos) {
+                if (!hasAnyIos) {
                     Toast.makeText(this@WallpapersActivity, "Install iOS first to export into Files", Toast.LENGTH_SHORT).show()
                 } else {
-                    val app = applicationContext
-                    val wp = preview
-                    thread(name = "export-wp") {
-                        val file = try { LiveWallpaper.exportToIosFiles(app, wp) } catch (e: Exception) { null }
-                        runOnUiThread {
-                            Toast.makeText(
-                                this@WallpapersActivity,
-                                if (file != null) "Saved to On My iPhone → ${file.name}" else "Open iOS Files once first, then retry",
-                                Toast.LENGTH_LONG,
-                            ).show()
-                        }
-                    }
+                    TargetOsPicker.pick(
+                        this@WallpapersActivity,
+                        "Send wallpaper to which iOS?",
+                        forIpa = false,
+                        onPicked = { target ->
+                            val app = applicationContext
+                            val wp = preview
+                            thread(name = "export-wp") {
+                                val file = try { LiveWallpaper.exportToIosFiles(app, wp, target) } catch (e: Exception) { null }
+                                runOnUiThread {
+                                    Toast.makeText(
+                                        this@WallpapersActivity,
+                                        if (file != null) "Saved to ${target.system} ${target.version} Files → ${file.name}"
+                                        else "Open ${target.system} ${target.version} Files once first, then retry",
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                }
+                            }
+                        },
+                    )
                 }
             }
         }

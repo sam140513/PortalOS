@@ -47,6 +47,7 @@ import java.util.zip.ZipInputStream;
 final class Installer {
     private static final String TAG = "iDroid";
     static final String ACTION = "com.custom.myoslauncher.INSTALL";
+    static final String EXTRA_TARGET_DEVICE = "com.custom.myoslauncher.TARGET_DEVICE";
     private static final ExecutorService worker = Executors.newSingleThreadExecutor();
 
     /** The worker's tasks queued or under way (busy). */
@@ -118,8 +119,12 @@ final class Installer {
      * existing worker queue and deletes the temp file afterward once unpacked.
      */
     static void installFromStore(Context c, File ipaFile, String displayName, Runnable onDone) {
+        installFromStore(c, ipaFile, displayName, Device.current(c), onDone);
+    }
+
+    static void installFromStore(Context c, File ipaFile, String displayName, Device target, Runnable onDone) {
         Context app = c.getApplicationContext();
-        Device device = Device.current(app);
+        Device device = target != null ? target : Device.current(app);
         if (!device.supportsIpa()) {
             toast(app, app.getString(R.string.ipa_phone_only));
             ipaFile.delete();
@@ -137,7 +142,7 @@ final class Installer {
                 store.save(job, "queued", "");
                 install(app, store, job, Uri.fromFile(ipaFile));
                 store.recover();
-                toast(app, app.getString(R.string.ipa_store_queued, name));
+                toast(app, "Queued " + name + " for " + device.system + " " + device.version);
             } catch (IOException | RuntimeException e) {
                 Log.e(TAG, "Cannot install store IPA", e);
                 toast(app, app.getString(R.string.ipa_status_error));
@@ -152,8 +157,14 @@ final class Installer {
     static void handle(Activity activity, Intent intent) {
         if (intent == null || !ACTION.equals(intent.getAction()) || intent.getClipData() == null) return;
         Context app = activity.getApplicationContext();
-        // 固定选择时的系统目录。排队期间切换设备不会把安装包投递给另一个系统。
+        // Use explicit target OS when picked by the user; otherwise fall back to current device.
         Device device = Device.current(app);
+        String model = intent.getStringExtra(EXTRA_TARGET_DEVICE);
+        if (model != null) {
+            for (Device d : Device.values()) {
+                if (d.model.equals(model)) { device = d; break; }
+            }
+        }
         if (!device.supportsIpa()) return;
         File home = device.home(app);
         ClipData clip = intent.getClipData();

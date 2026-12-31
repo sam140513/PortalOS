@@ -142,15 +142,15 @@ object PosterTendiesInstaller {
         }
     }
 
-    /** Downloads a `.tendies` package from the catalog and installs it into iOS PosterBoard. */
-    fun downloadAndInstall(
+    /** Downloads a `.tendies` package from the catalog and installs it into the chosen iOS PosterBoard. */
+    internal fun downloadAndInstall(
         c: Context,
         item: CatalogItem,
+        targetDevice: Device = Device.current(c),
         onProgress: (Long, Long) -> Unit = { _, _ -> },
     ): InstallResult {
-        val device = Device.current(c)
-        if (!device.ios() || !device.installed(c)) {
-            return InstallResult(false, false, "Install iOS first before applying Lock Screen wallpapers.")
+        if (!targetDevice.ios() || !targetDevice.installed(c)) {
+            return InstallResult(false, false, "Install ${targetDevice.system} first before applying Lock Screen wallpapers.")
         }
         val tmp = File(c.cacheDir, "dl_${item.id.hashCode()}.tendies")
         return try {
@@ -181,7 +181,7 @@ object PosterTendiesInstaller {
             } finally {
                 conn.disconnect()
             }
-            installFromFile(c, tmp, device)
+            installFromFile(c, tmp, targetDevice)
         } catch (e: Exception) {
             Log.w(TAG, "downloadAndInstall failed", e)
             InstallResult(false, false, "Failed: ${e.message ?: "error"}")
@@ -190,18 +190,21 @@ object PosterTendiesInstaller {
         }
     }
 
-    /** Installs a user-provided `.tendies` InputStream (e.g. from Android file picker). */
-    fun installFromStream(c: Context, input: InputStream): InstallResult {
-        val device = Device.current(c)
-        if (!device.ios() || !device.installed(c)) {
-            return InstallResult(false, false, "Install iOS first before importing a .tendies wallpaper.")
+    /** Installs a user-provided `.tendies` InputStream (e.g. from Android file picker) into the chosen iOS. */
+    internal fun installFromStream(
+        c: Context,
+        input: InputStream,
+        targetDevice: Device = Device.current(c),
+    ): InstallResult {
+        if (!targetDevice.ios() || !targetDevice.installed(c)) {
+            return InstallResult(false, false, "Install ${targetDevice.system} first before importing a .tendies wallpaper.")
         }
         val tmp = File(c.cacheDir, "import_${System.currentTimeMillis()}.tendies")
         return try {
             input.use { src ->
                 FileOutputStream(tmp).use { dst -> src.copyTo(dst) }
             }
-            installFromFile(c, tmp, device)
+            installFromFile(c, tmp, targetDevice)
         } catch (e: Exception) {
             InstallResult(false, false, "Import failed: ${e.message ?: "error"}")
         } finally {
@@ -210,17 +213,17 @@ object PosterTendiesInstaller {
     }
 
     /**
-     * Installs a `.tendies` ZIP into PosterBoard. If iOS is currently running, cleanly shuts
-     * it down first only when requested by caller; otherwise stages or applies right away.
+     * Installs a `.tendies` ZIP into PosterBoard. If the target iOS is currently running,
+     * queues it as pending so it applies cleanly on the next restart.
      */
     internal fun installFromFile(c: Context, tendiesFile: File, device: Device = Device.current(c)): InstallResult {
         val root = File(device.home(c), "root")
         val dbFile = database(c, device)
-            ?: return InstallResult(false, false, "Open iOS once first so PosterBoard creates its database.")
-        if (Kernel.panelAnswers(c)) {
+            ?: return InstallResult(false, false, "Open ${device.system} ${device.version} once first so PosterBoard creates its database.")
+        if (device == Device.current(c) && Kernel.panelAnswers(c)) {
             // Copy to pending and let user tap Restart to apply safely while PosterBoard is stopped.
             tendiesFile.copyTo(pendingFile(c, device), overwrite = true)
-            return InstallResult(true, false, "Saved! Restart iOS to apply on the Lock Screen.")
+            return InstallResult(true, false, "Saved for ${device.system} ${device.version}! Restart iOS to apply on the Lock Screen.")
         }
         return applyToRoot(tendiesFile, root, dbFile)
     }

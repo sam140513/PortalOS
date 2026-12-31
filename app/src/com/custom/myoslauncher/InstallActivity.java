@@ -65,14 +65,9 @@ public final class InstallActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        finish();
-        if (Setup.needed(this)) {
-            Toast.makeText(this, R.string.ipa_no_ios, Toast.LENGTH_LONG).show();
-            return;
-        }
-        // Apps are installed on iPhone, iPad, and Apple TV through idroid-installd.
-        if (!Device.current(this).supportsIpa()) {
-            Toast.makeText(this, R.string.ipa_phone_only, Toast.LENGTH_LONG).show();
+        if (TargetOsPicker.installedTargets(this, true).isEmpty()) {
+            Toast.makeText(this, Setup.needed(this) ? R.string.ipa_no_ios : R.string.ipa_phone_only, Toast.LENGTH_LONG).show();
+            finish();
             return;
         }
         ClipData clip = null;
@@ -86,19 +81,35 @@ public final class InstallActivity extends Activity {
             if (clip == null) clip = ClipData.newRawUri(null, u);
             else clip.addItem(new ClipData.Item(u));
         }
-        if (clip == null) return;
-        // The permission to read the files goes with the clip to MainActivity, which keeps it
-        // while it lives (this activity is gone by the time they are read).
-        Intent i = new Intent(this, MainActivity.class)
-                .setAction(Installer.ACTION)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-                        | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        i.setClipData(clip);
-        try {
-            startActivity(i);
-        } catch (SecurityException e) {  // the sender did not let iDroid read them
-            Toast.makeText(this, getString(R.string.ipa_read_failed, clip.getItemAt(0).getUri()), Toast.LENGTH_LONG).show();
+        if (clip == null) {
+            finish();
+            return;
         }
+        final ClipData selectedClip = clip;
+        TargetOsPicker.pickJava(this, "Install app into which OS?", true, target -> {
+            if (target == null) {
+                finish();
+                return;
+            }
+            // The permission to read the files goes with the clip to MainActivity, which keeps it
+            // while it lives (this activity is gone by the time they are read).
+            Intent i = new Intent(this, MainActivity.class)
+                    .setAction(Installer.ACTION)
+                    .putExtra(Installer.EXTRA_TARGET_DEVICE, target.model)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                            | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            i.setClipData(selectedClip);
+            try {
+                if (target != Device.current(this)) {
+                    Device.select(getApplicationContext(), target);
+                }
+                startActivity(i);
+            } catch (SecurityException e) {  // the sender did not let PortalOS read them
+                Toast.makeText(this, getString(R.string.ipa_read_failed, selectedClip.getItemAt(0).getUri()), Toast.LENGTH_LONG).show();
+            } finally {
+                finish();
+            }
+        });
     }
 
 }

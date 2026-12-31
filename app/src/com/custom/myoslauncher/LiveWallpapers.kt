@@ -78,8 +78,8 @@ enum class LiveWallpaper(
         fun customFile(c: Context): File = File(c.filesDir, "portalos_custom_wallpaper.jpg")
 
         /** Exports a crisp 1080×2340 PNG snapshot into iOS Files → On My iPhone (when installed). */
-        fun exportToIosFiles(c: Context, w: LiveWallpaper): File? {
-            val storage = IosFiles.localStorage(c) ?: return null
+        internal fun exportToIosFiles(c: Context, w: LiveWallpaper, targetDevice: Device = Device.current(c)): File? {
+            val storage = IosFiles.localStorage(c, targetDevice) ?: return null
             if (!storage.isDirectory && !storage.mkdirs()) return null
             val out = File(storage, "PortalOS_${w.id}.png")
             val bmp = renderSnapshot(c, w, 1080, 2340)

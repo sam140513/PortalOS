@@ -436,14 +436,22 @@ class IpaStoreActivity : ScreenActivity() {
     }
 
     private fun startDownloadAndInstall(app: StoreApp) {
-        if (!Device.current(this).supportsIpa()) {
-            Toast.makeText(this, R.string.ipa_phone_only, Toast.LENGTH_LONG).show()
-            return
-        }
-        if (Setup.needed(this)) {
+        val targets = TargetOsPicker.installedTargets(this, forIpa = true)
+        if (targets.isEmpty()) {
             Toast.makeText(this, R.string.ipa_no_ios, Toast.LENGTH_LONG).show()
             return
         }
+        TargetOsPicker.pick(
+            this,
+            "Install ${app.name} into which OS?",
+            forIpa = true,
+            onPicked = { targetOs ->
+                downloadAndInstallTo(app, targetOs)
+            },
+        )
+    }
+
+    private fun downloadAndInstallTo(app: StoreApp, targetOs: Device) {
         cancelFlag.set(false)
         activeDownloadId = app.id
         downloadProgress = 0f
@@ -512,9 +520,9 @@ class IpaStoreActivity : ScreenActivity() {
                 runOnUiThread {
                     activeDownloadId = null
                     installingId = app.id
-                    downloadStatus = "Unpacking into iOS…"
+                    downloadStatus = "Unpacking into ${targetOs.system} ${targetOs.version}…"
                 }
-                Installer.installFromStore(this@IpaStoreActivity, target, safeName) {
+                Installer.installFromStore(this@IpaStoreActivity, target, safeName, targetOs) {
                     installingId = null
                     downloadStatus = ""
                 }
