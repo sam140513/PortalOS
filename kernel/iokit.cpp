@@ -8022,16 +8022,31 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         if (g_aks_passcode) {
           shm::Hold hold(g_aks_passcode->lock);
           g_aks_passcode->state.lock();
+          logf("aks: sel=8 lock has_pin=%u locked=%u",
+               g_aks_passcode->state.has_passcode, g_aks_passcode->state.locked);
         }
         out.ret = aks::kReturnSuccess;
       } else if (cls == "AppleKeyStore" && selector == 9) {
         // Software aks_unlock_device: verifies secret bytes against salted PBKDF2-SHA512 verifier.
         bool ok = true;
+        uint8_t has_pin = 0, locked = 0;
         if (g_aks_passcode) {
           shm::Hold hold(g_aks_passcode->lock);
+          has_pin = g_aks_passcode->state.has_passcode;
           ok = g_aks_passcode->state.unlock(
               reinterpret_cast<const uint8_t*>(inband.data()), inband.size());
+          locked = g_aks_passcode->state.locked;
         }
+        bool all_digits = !inband.empty();
+        size_t eff_len = inband.size();
+        while (eff_len > 0 && inband[eff_len - 1] == '\0') --eff_len;
+        for (size_t i = 0; i < eff_len; ++i) {
+          const uint8_t b = static_cast<uint8_t>(inband[i]);
+          if (b < '0' || b > '9') { all_digits = false; break; }
+        }
+        if (eff_len == 0) all_digits = false;
+        logf("aks: sel=9 unlock scalars=%zu in_len=%zu eff_len=%zu all_digits=%d has_pin=%u ok=%d locked=%u",
+             scalars.size(), inband.size(), eff_len, all_digits ? 1 : 0, has_pin, ok ? 1 : 0, locked);
         if (!ok) {
           out.ret = aks::kReturnError;
           return true;
@@ -8127,6 +8142,10 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           obytes.assign(resp.begin(), resp.end());
           inband_out = static_cast<uint32_t>(resp.size());
         }
+      } else if (cls == "AppleKeyStore") {
+        // Log non-sensitive shape only for unhandled AppleKeyStore selectors (never body bytes).
+        logf("aks: unhandled sel=%u scalars=%zu in_len=%zu s_out=%u in_out=%u ool_out=%u",
+             selector, scalars.size(), inband.size(), scalar_out, inband_out, ool_out);
       } else if (cls == "IOPMrootDomain" && selector == 17 && scalar_out >= 1) {
         // kPMRequestIdleSleepRevert -> bool (1 = awake / revert succeeded).
         // powerd calls this in IOPMAssertionDeclareSystemActivityWithProperties;
