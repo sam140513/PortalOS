@@ -1051,8 +1051,7 @@ func selectCodePatches(dir string) {
 				activePatches = append(activePatches, p)
 			}
 		}
-	}
-	if p, ok := patchesByCache[id]; ok {
+	} else if p, ok := patchesByCache[id]; ok {
 		activePatches = p
 		if id == macCacheUUID {
 			const audio = "/System/Library/PrivateFrameworks/BluetoothAudio.framework/Versions/A/BluetoothAudio"
@@ -1074,6 +1073,10 @@ func selectCodePatches(dir string) {
 			replaced.words = map[uint64]uint32{}
 			replaced.Unlock()
 		}
+	} else {
+		// Unknown shared-cache UUID (e.g. iOS 18.7.2 / 22H124 during bring-up):
+		// never apply 24B156 patch addresses to a different Darwin build.
+		activePatches = nil
 	}
 }
 

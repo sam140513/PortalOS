@@ -71,6 +71,8 @@ var firmwares = map[string]firmwareSet{
 		deviceTree: "DeviceTree.n301ap.im4p", deviceTreeSize: 47079,
 	},
 	phoneDevice: {ipswSize, systemImage, systemSize, cryptexImage, cryptexSize, appCryptexImage, appCryptexSize, deviceTree, deviceTreeSize, "", 0},
+	// iPhone XR (N841AP): iOS 18.7.2 (22H124) bring-up profile (exact sizes verified from Apple CDN ZIP64 CD).
+	"iPhone11,8": {8683872901, "043-81469-025.dmg.aea", 6576668672, "043-82189-026.dmg.aea", 1677721600, "043-81658-026.dmg", 16777216, "DeviceTree.n841ap.im4p", 37017, "", 0},
 	"Watch7,1":  {5578255034, "141-08453-168.dmg.aea", 5033164800, "", 0, "", 0, "DeviceTree.n207sap.im4p", 39613, "", 0},
 	// MacBook Air (M1): macOS 27.2.1 (26B131).
 	macDevice: {25595954706, "141-12228-174.dmg.aea", 11274289152, "141-12293-176.dmg.aea", 2415919104, "141-12233-179.dmg", 54525952, "DeviceTree.j313ap.im4p", 43208, "", 0},
