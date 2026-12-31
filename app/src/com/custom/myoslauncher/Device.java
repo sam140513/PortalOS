@@ -30,7 +30,7 @@ enum Device {
             // The App cryptex (141-08824-252.dmg) inflates to 16777216 bytes.
             new long[] {51588L, 8965061L, 2415919104L, 8388608000L},
             new long[] {14_487_942_246L, 6_388_701_698L, 10_000_000L, 10_000_000L, 300_000_000L},
-            50_000_000_000L, 1170f / 2532f, 1170),
+            30_000_000_000L, 1170f / 2532f, 1170),
     /** Vision Pro (N301AP). The single guest display is a 2x landscape viewport. */
     VISION("RealityDevice14,1", "Apple Vision Pro", "Apple Vision Pro", "visionOS", "27.2.1", "24N124", "vision",
             "https://updates.cdn-apple.com/2026FallFCS/6dde6100-c105-462d-81cc-99bdbd84de8b/"
@@ -70,7 +70,7 @@ enum Device {
             // The App cryptex is the phone's image, stored in 8965061 bytes here too.
             new long[] {40094L, 8965061L, 2415919104L, 8053063680L},
             new long[] {14_487_942_246L, 6_388_701_698L, 10_000_000L, 10_000_000L, 300_000_000L},
-            50_000_000_000L, 1488f / 2266f, 1488),
+            30_000_000_000L, 1488f / 2266f, 1488),
     /** MacBook Air (M1, J313AP). Universal macOS 27.2.1 (26B131) IPSW with OS and App cryptexes. */
     MAC("MacBookAir10,1", "MacBook Air", "Mac", "macOS", "27.2.1", "26B131", "mac",
             "https://updates.cdn-apple.com/2026FallFCS/c202a724-db7e-4d56-917b-110aa0226507/"

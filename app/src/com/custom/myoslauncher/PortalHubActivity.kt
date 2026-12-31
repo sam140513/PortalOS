@@ -778,7 +778,7 @@ class PortalHubActivity : ScreenActivity() {
                     ),
                     RowItem(
                         getString(R.string.settings_cat_about),
-                        "Version ${UpdateCheck.currentVersion(this)} · Updates · Licenses",
+                        "Updates · Licenses · Diagnostics",
                         Tile(Signs.Shield, Hue.Slate),
                         mark = Mark.NEXT,
                         onClick = { openSettingsPage("ABOUT") },

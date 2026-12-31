@@ -56,7 +56,7 @@
     <string name="storage_dl_label">Firmware download (Apple cloud)</string>
     <string name="storage_dl_hint">~11–13 GB for iOS (%1$s for this system)</string>
     <string name="storage_unpacked_label">Unpacked workspace &amp; overhead</string>
-    <string name="storage_unpacked_hint">~28–35 GB unpacked + temp staging</string>
+    <string name="storage_unpacked_hint">~24 GB unpacked on device</string>
     <string name="storage_total_label">Recommended free space</string>
     <string name="storage_free_label">Free internal storage (StatFs)</string>
     <string name="onboarding_warn_title">Optional checks have warnings</string>
