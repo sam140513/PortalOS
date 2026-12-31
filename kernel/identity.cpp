@@ -74,7 +74,7 @@ const Identity& get() {
   return g_id;
 }
 
-unsigned display_scale() { return vision() ? 2 : g_scale; }
+unsigned display_scale() { return (vision() || ios18()) ? 2 : g_scale; }
 
 bool configure_device_model(const char* model) {
   if (!model || !ios()) return false;

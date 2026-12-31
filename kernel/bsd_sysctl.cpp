@@ -150,10 +150,12 @@ const Entry* by_hw_optional_name(const char* n, size_t len) {
 
 const Entry kEntries[] = {
     {"kern.ostype", {1, 1}, [] { return str("Darwin"); }},
-    {"kern.osrelease", {1, 2}, [] { return str("27.2.0"); }},
+    {"kern.osrelease", {1, 2}, [] { return str(identity::ios18() ? "24.6.0" : "27.2.0"); }},
     {"kern.osrevision", {1, 3}, [] { return i32(199506); }},
     {"kern.version", {1, 4}, [] { return str(loader::is_macos()
         ? "Darwin Kernel Version 27.2.0: Tue Oct 13 21:26:30 PDT 2026; root:xnu-13432.42.3~28/RELEASE_ARM64_T8103"
+        : identity::ios18()
+        ? "Darwin Kernel Version 24.6.0: root:xnu-11417.140.69/RELEASE_ARM64_T8020"
         : identity::get().kern_version); }},
     {"kern.maxvnodes", {1, 5}, [] { return i32(150000); }},
     {"kern.maxproc", {1, 6}, [] { return i32(2000); }},
@@ -446,7 +448,7 @@ constexpr int kGradeCpuType = 0x1ffc;  // its OID (sysctl.name2oid), as libc's s
 // architectures a process can be launched as, and installd from those which apps are
 // compatible: without an answer an arm64e_x1 firmware (an iPhone Duo's) has nothing runnable.
 // Answered there only: the other firmwares ran without it, as they are.
-bool grades_cputype() { return identity::get().cpu_subtype == 12; }
+bool grades_cputype() { return identity::get().cpu_subtype == 12 || identity::ios18(); }
 
 Sys grade_cputype(uint64_t oldp, uint64_t oldlenp, uint64_t newp, uint64_t newlen) {
   if (!newp || newlen < sizeof(int32_t) * 2) return Sys::fail(d::EINVAL_);
@@ -455,9 +457,9 @@ Sys grade_cputype(uint64_t oldp, uint64_t oldlenp, uint64_t newp, uint64_t newle
   const uint32_t subtype = static_cast<uint32_t>(pair[1]) & 0x00ffffffu;  // less CPU_SUBTYPE_MASK
   int32_t grade = 0;
   if (pair[0] == 0x0100000C) {  // CPU_TYPE_ARM64
-    if (subtype == 0 || subtype == 1) grade = 1;      // arm64, arm64v8
-    else if (subtype == 2) grade = 2;                 // arm64e
-    else if (subtype == 12) grade = 3;                // arm64e_x1
+    if (subtype == 0 || subtype == 1) grade = 1;                              // arm64, arm64v8
+    else if (subtype == 2) grade = 2;                                         // arm64e
+    else if (subtype == 12 && identity::get().cpu_subtype == 12) grade = 3;   // arm64e_x1
   }
   if (!oldlenp) return oldp ? Sys::fail(d::EFAULT_) : Sys::ok();
   uint64_t cap = 0;

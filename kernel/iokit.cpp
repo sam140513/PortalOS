@@ -4254,15 +4254,13 @@ void touch_from_host(HidService& d, uint32_t finger, uint32_t phase, float x, fl
   q[0].e = hand;
   for (uint32_t k = 0; k < n; ++k) q[k].h.event_count = n;
   if (identity::ios18()) {
-    struct Element18 {
-      HidEventHeader h;
-      HidDigitizerEventData18 e;
-    } __attribute__((packed));
-    Element18 q18[6] = {};
+    // iOS 18 IOHIDEventCreateWithBytes expects ONE HidEventHeader for the whole queue entry,
+    // followed by the n HidDigitizerEventData18 (104-byte fixed-point) structs back-to-back.
+    uint8_t buf[sizeof(HidEventHeader) + 6 * sizeof(HidDigitizerEventData18)] = {};
+    memcpy(buf, &q[0].h, sizeof(HidEventHeader));
     for (uint32_t k = 0; k < n; ++k) {
-      q18[k].h = q[k].h;
       const auto& s = q[k].e;
-      auto& d18 = q18[k].e;
+      HidDigitizerEventData18 d18{};
       d18.size = sizeof d18;
       d18.type = s.type;
       d18.options = s.options;
@@ -4289,8 +4287,9 @@ void touch_from_host(HidService& d, uint32_t finger, uint32_t phase, float x, fl
       d18.generation = s.generation;
       d18.will_update_mask = s.will_update_mask;
       d18.did_update_mask = s.did_update_mask;
+      memcpy(buf + sizeof(HidEventHeader) + k * sizeof(d18), &d18, sizeof(d18));
     }
-    hid_enqueue(d, q18, n * static_cast<uint32_t>(sizeof(Element18)));
+    hid_enqueue(d, buf, static_cast<uint32_t>(sizeof(HidEventHeader) + n * sizeof(HidDigitizerEventData18)));
     return;
   }
   hid_enqueue(d, q, n * static_cast<uint32_t>(sizeof(Element)));
