@@ -96,7 +96,7 @@ final class Gpu {
         }
     }
 
-    private static boolean prefersTurnipSoc() {
+    static boolean prefersTurnipSoc() {
         if (android.os.Build.VERSION.SDK_INT < 31) return false;
         String soc = android.os.Build.SOC_MODEL;
         return "SM6475".equalsIgnoreCase(soc);
@@ -988,12 +988,17 @@ final class Gpu {
         }
 
         static RefreshMode resolve(String saved, boolean legacyCap60, Device device, boolean external) {
+            return resolve(saved, legacyCap60, device, external, false);
+        }
+
+        static RefreshMode resolve(String saved, boolean legacyCap60, Device device, boolean external,
+                                   boolean prefer60) {
             if (saved == null) {
-                if (legacyCap60) return HZ60;
+                if (legacyCap60 || prefer60) return HZ60;
                 return device == Device.TV && !external ? HZ60 : AUTO;
             }
             try { return valueOf(saved); }
-            catch (IllegalArgumentException e) { return AUTO; }
+            catch (IllegalArgumentException e) { return prefer60 ? HZ60 : AUTO; }
         }
 
         static RefreshMode current(Context c) {
@@ -1003,12 +1008,62 @@ final class Gpu {
         }
 
         static RefreshMode current(Context c, Device device, boolean external) {
+            boolean prefer60 = device == Device.PHONE && prefersTurnipSoc();
             return resolve(WatchSettings.string(c, PREF, null),
-                    WatchSettings.flag(c, LEGACY_CAP_60, false), device, external);
+                    WatchSettings.flag(c, LEGACY_CAP_60, false), device, external, prefer60);
         }
 
         void save(Context c) {
             c.getSharedPreferences("panel", Context.MODE_PRIVATE).edit().putString(PREF, name()).apply();
+        }
+    }
+
+    /**
+     * One-tap performance presets inspired by Androi's "Make it smoother" guide and tuned from
+     * live SM6475 / Adreno 710 frame-pacing logs.
+     */
+    enum SmoothnessPreset {
+        SMOOTH_60("Smooth 60 Hz", "2× · 60 Hz locked · Turnip Sysmem · Dynamic Island Off",
+                2, RefreshMode.HZ60, TurnipMode.SYSMEM, "off"),
+        ULTRA_LIGHT_30("Ultra-Light 30 Hz", "2× · 30 Hz locked · Turnip Sysmem · Best battery",
+                2, RefreshMode.HZ30, TurnipMode.SYSMEM, "off"),
+        HIGH_REFRESH_120("High Refresh (120 Hz)", "2× · Auto / 120 Hz · Turnip Sysmem · Dynamic Island On",
+                2, RefreshMode.AUTO, TurnipMode.SYSMEM, "activities");
+
+        final String label;
+        final String detail;
+        final int scale;
+        final RefreshMode refresh;
+        final TurnipMode turnip;
+        final String dynamicIsland;
+
+        SmoothnessPreset(String label, String detail, int scale, RefreshMode refresh,
+                         TurnipMode turnip, String dynamicIsland) {
+            this.label = label;
+            this.detail = detail;
+            this.scale = scale;
+            this.refresh = refresh;
+            this.turnip = turnip;
+            this.dynamicIsland = dynamicIsland;
+        }
+
+        static SmoothnessPreset current(Context c) {
+            RefreshMode r = RefreshMode.current(c);
+            String island = c.getSharedPreferences("panel", Context.MODE_PRIVATE)
+                    .getString(Kernel.DYNAMIC_ISLAND, "off");
+            if (r == RefreshMode.HZ30) return ULTRA_LIGHT_30;
+            if (r == RefreshMode.HZ60 && "off".equals(island)) return SMOOTH_60;
+            if (r == RefreshMode.AUTO && !"always".equals(island)) return HIGH_REFRESH_120;
+            return null;
+        }
+
+        void apply(Context c) {
+            c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE).edit()
+                    .putInt(PhoneDisplay.SCALE, scale).apply();
+            refresh.save(c);
+            turnip.save(c);
+            c.getSharedPreferences("panel", Context.MODE_PRIVATE).edit()
+                    .putString(Kernel.DYNAMIC_ISLAND, dynamicIsland).apply();
         }
     }
 

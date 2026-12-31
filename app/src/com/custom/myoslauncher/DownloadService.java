@@ -124,9 +124,9 @@ public final class DownloadService extends Service {
                 intent != null && intent.getBooleanExtra(ANY_NETWORK, false));
         running = d;
         cancelled = false;
-        wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "iDroid:download");
+        wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PortalOS:download");
         wake.acquire();
-        wifi = getSystemService(WifiManager.class).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "iDroid:download");
+        wifi = getSystemService(WifiManager.class).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "PortalOS:download");
         if (local == null && !cleanup) wifi.acquire();
         new Thread(() -> {
             try {

@@ -164,7 +164,7 @@
     <string name="helper_install_pad">Установити PortalOS Assistant для відкриття спільних файлів IPA та TIPA на iPad?</string>
     <string name="helper_remove_pad">Видалити PortalOS Assistant і його розширення спільного доступу на iPad?</string>
     <string name="helper_unavailable">Ця збірка не містить PortalOS Assistant.</string>
-    <string name="helper_install_confirm">Установити iDroid Assistant в iOS? Він замінить iDroid Clip.</string>
+    <string name="helper_install_confirm">Установити PortalOS Assistant в iOS? Він замінить PortalOS Clip.</string>
     <string name="helper_remove_confirm">Видалити PortalOS Assistant? Це вилучить передавання буфера обміну та розширення спільного доступу iOS.</string>
     <string name="helper_install">Установити</string>
     <string name="helper_update">Оновити помічник</string>
@@ -345,8 +345,8 @@
     <string name="about_source">Вихідний код</string>
     <string name="about_releases">Усі випуски</string>
     <string name="about_firmware">Прошивка iOS є програмним забезпеченням Apple, завантажується із серверів Apple і використовується за ліцензією Apple; PortalOS не містить її. PortalOS не пов’язаний з Apple чи Google.</string>
-    <string name="about_trademark">Назва iDroid і її зображення належать проєкту: ліцензія на код не надає на них жодних прав (TRADEMARKS.md у вихідному коді).</string>
-    <string name="licenses_body">iDroid — вільне програмне забезпечення: ви можете поширювати та змінювати його згідно з GNU General Public License версії 3 або (на ваш вибір) будь-якої пізнішої версії. Воно надається без жодних гарантій.</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Повідомлення про компоненти</string>
     <string name="licenses_components">Сторонні компоненти</string>

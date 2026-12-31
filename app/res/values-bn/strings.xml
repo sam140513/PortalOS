@@ -160,7 +160,7 @@
     <string name="helper_install_pad">iPad-এ শেয়ার করা IPA ও TIPA ফাইল খুলতে PortalOS Assistant ইনস্টল করবেন?</string>
     <string name="helper_remove_pad">PortalOS Assistant এবং এর iPad শেয়ার এক্সটেনশন আনইনস্টল করবেন?</string>
     <string name="helper_unavailable">এই বিল্ডে PortalOS Assistant অন্তর্ভুক্ত নেই।</string>
-    <string name="helper_install_confirm">iOS-এ iDroid Assistant ইনস্টল করবেন? এটি iDroid Clip প্রতিস্থাপন করবে।</string>
+    <string name="helper_install_confirm">iOS-এ PortalOS Assistant ইনস্টল করবেন? এটি PortalOS Clip প্রতিস্থাপন করবে।</string>
     <string name="helper_remove_confirm">PortalOS Assistant আনইনস্টল করবেন? এটি ক্লিপবোর্ড আদান-প্রদান এবং iOS শেয়ার এক্সটেনশন সরিয়ে দেবে।</string>
     <string name="helper_install">ইনস্টল</string>
     <string name="helper_update">অ্যাসিস্ট্যান্ট আপডেট করুন</string>
@@ -339,8 +339,8 @@
     <string name="about_source">সোর্স কোড</string>
     <string name="about_releases">সকল রিলিজ</string>
     <string name="about_firmware">iOS ফার্মওয়্যার হলো Apple-এর সফটওয়্যার, যা Apple-এর সার্ভার থেকে ডাউনলোড করা হয় এবং Apple-এর লাইসেন্সের অধীনে ব্যবহৃত হয়; PortalOS-এ এর কিছুই অন্তর্ভুক্ত নেই। PortalOS Apple বা Google-এর সাথে সংযুক্ত নয়।</string>
-    <string name="about_trademark">iDroid নাম এবং এর ছবি প্রকল্পটির নিজস্ব: কোডের লাইসেন্স এগুলোর ওপর কোনো অধিকার প্রদান করে না (সোর্সের TRADEMARKS.md দেখুন)।</string>
-    <string name="licenses_body">iDroid হলো ফ্রি সফটওয়্যার: আপনি GNU General Public License সংস্করণ 3 বা (আপনার পছন্দ অনুযায়ী) পরবর্তী যেকোনো সংস্করণের অধীনে এটি বিতরণ ও পরিবর্তন করতে পারেন। এর কোনো ওয়ারেন্টি নেই।</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">অংশগুলোর নোটিশ</string>
     <string name="licenses_components">অন্যদের তৈরি অংশ</string>

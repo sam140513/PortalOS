@@ -164,7 +164,7 @@
     <string name="helper_install_pad">Instalezi PortalOS Assistant pentru a deschide fișiere IPA și TIPA partajate pe iPad?</string>
     <string name="helper_remove_pad">Dezinstalezi PortalOS Assistant și extensia sa de partajare pentru iPad?</string>
     <string name="helper_unavailable">Această versiune nu include PortalOS Assistant.</string>
-    <string name="helper_install_confirm">Instalezi iDroid Assistant în iOS? Înlocuiește iDroid Clip.</string>
+    <string name="helper_install_confirm">Instalezi PortalOS Assistant în iOS? Înlocuiește PortalOS Clip.</string>
     <string name="helper_remove_confirm">Dezinstalezi PortalOS Assistant? Aceasta elimină transferurile prin clipboard și extensia de partajare iOS.</string>
     <string name="helper_install">Instalează</string>
     <string name="helper_update">Actualizează asistentul</string>
@@ -351,8 +351,8 @@
     <string name="about_source">Cod sursă</string>
     <string name="about_releases">Toate versiunile</string>
     <string name="about_firmware">Firmware-ul iOS este software Apple, descărcat de pe serverele Apple și utilizat sub licența Apple; PortalOS nu conține nicio parte din el. PortalOS nu este afiliat cu Apple sau Google.</string>
-    <string name="about_trademark">Numele iDroid și sigla sa aparțin proiectului: licența codului nu acordă drepturi asupra lor (TRADEMARKS.md în codul sursă).</string>
-    <string name="licenses_body">iDroid este software liber: îl poți redistribui și modifica sub licența GNU General Public License, versiunea 3 sau (la alegerea ta) orice versiune ulterioară. Este furnizat fără nicio garanție.</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Notele de licență ale componentelor</string>
     <string name="licenses_components">Componente de la terți</string>

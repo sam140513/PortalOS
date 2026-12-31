@@ -160,7 +160,7 @@
     <string name="helper_install_pad">¿Instalar el Asistente de PortalOS para abrir en el iPad archivos IPA y TIPA compartidos?</string>
     <string name="helper_remove_pad">¿Desinstalar el Asistente de PortalOS y su extensión para compartir del iPad?</string>
     <string name="helper_unavailable">Esta compilación no incluye el Asistente de PortalOS.</string>
-    <string name="helper_install_confirm">¿Instalar el Asistente de iDroid en iOS? Reemplaza a iDroid Clip.</string>
+    <string name="helper_install_confirm">¿Instalar el Asistente de PortalOS en iOS? Reemplaza a PortalOS Clip.</string>
     <string name="helper_remove_confirm">¿Desinstalar el Asistente de PortalOS? Se quitarán las transferencias del portapapeles y la extensión para compartir de iOS.</string>
     <string name="helper_install">Instalar</string>
     <string name="helper_update">Actualizar el asistente</string>
@@ -326,8 +326,8 @@
     <string name="about_source">Código fuente</string>
     <string name="about_releases">Todas las versiones</string>
     <string name="about_firmware">El firmware de iOS es software de Apple, se descarga de los servidores de Apple y se usa conforme a la licencia de Apple; PortalOS no contiene nada de él. PortalOS no está afiliado a Apple ni a Google.</string>
-    <string name="about_trademark">El nombre iDroid y su imagen pertenecen al proyecto: la licencia del código no concede derechos sobre ellos (TRADEMARKS.md en el código fuente).</string>
-    <string name="licenses_body">iDroid es software libre: puedes redistribuirlo y modificarlo según la Licencia Pública General de GNU, versión 3 o (a tu elección) cualquier versión posterior. Se ofrece sin ninguna garantía.</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">Licencia Pública General de GNU</string>
     <string name="licenses_notices">Avisos de los componentes</string>
     <string name="licenses_components">Componentes de terceros</string>

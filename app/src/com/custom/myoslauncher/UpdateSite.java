@@ -11,7 +11,7 @@ import java.net.URISyntaxException;
  * on a JVM.
  */
 final class UpdateSite {
-    static final String REPO = "tiann/iDroid";
+    static final String REPO = "sam140513/PortalOS";
     static final String BETA_TAG = "beta";  // the pre-release apk.yml keeps at the latest beta build
     private static final String SITE = "https://github.com/" + REPO;
 
@@ -37,7 +37,7 @@ final class UpdateSite {
      * a pre-release build's "iDroid-beta.apk".
      */
     static String asset(String tag) {
-        return SITE + "/releases/download/" + tag + "/iDroid-" + tag.replace('/', '-') + ".apk";
+        return SITE + "/releases/download/" + tag + "/PortalOS-" + tag.replace('/', '-') + ".apk";
     }
 
     /**

@@ -164,7 +164,7 @@
     <string name="helper_install_pad">ติดตั้ง PortalOS Assistant เพื่อเปิดไฟล์ IPA และ TIPA ที่แชร์บน iPad หรือไม่</string>
     <string name="helper_remove_pad">ถอนการติดตั้ง PortalOS Assistant และส่วนขยายการแชร์ของ iPad หรือไม่</string>
     <string name="helper_unavailable">บิลด์นี้ไม่มี PortalOS Assistant</string>
-    <string name="helper_install_confirm">ติดตั้ง iDroid Assistant ใน iOS หรือไม่ โดยจะแทนที่ iDroid Clip</string>
+    <string name="helper_install_confirm">ติดตั้ง PortalOS Assistant ใน iOS หรือไม่ โดยจะแทนที่ PortalOS Clip</string>
     <string name="helper_remove_confirm">ถอนการติดตั้ง PortalOS Assistant หรือไม่ การดำเนินการนี้จะลบการถ่ายโอนคลิปบอร์ดและส่วนขยายการแชร์ของ iOS</string>
     <string name="helper_install">ติดตั้ง</string>
     <string name="helper_update">อัปเดตตัวช่วย</string>
@@ -345,8 +345,8 @@
     <string name="about_source">ซอร์สโค้ด</string>
     <string name="about_releases">รีลีสทั้งหมด</string>
     <string name="about_firmware">เฟิร์มแวร์ iOS เป็นซอฟต์แวร์ของ Apple ที่ดาวน์โหลดจากเซิร์ฟเวอร์ของ Apple และใช้งานภายใต้ใบอนุญาตของ Apple; PortalOS ไม่มีส่วนใดของเฟิร์มแวร์อยู่ภายใน PortalOS ไม่มีส่วนเกี่ยวข้องกับ Apple หรือ Google</string>
-    <string name="about_trademark">ชื่อ iDroid และรูปภาพเป็นของโครงการ: ใบอนุญาตของโค้ดไม่ได้ให้สิทธิ์ใดๆ ในสิ่งเหล่านี้ (ดู TRADEMARKS.md ในซอร์สโค้ด)</string>
-    <string name="licenses_body">iDroid เป็นซอฟต์แวร์เสรี: คุณสามารถเผยแพร่ต่อและแก้ไขได้ภายใต้ใบอนุญาตสาธารณะทั่วไปของ GNU เวอร์ชัน 3 หรือ (ตามที่คุณเลือก) เวอร์ชันใดๆ ที่ใหม่กว่า โดยไม่มีการรับประกันใดๆ</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">ประกาศของส่วนประกอบต่างๆ</string>
     <string name="licenses_components">ส่วนประกอบจากผู้อื่น</string>

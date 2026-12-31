@@ -159,7 +159,7 @@
     <string name="helper_install_pad">Instalar o PortalOS Assistant para abrir arquivos IPA e TIPA compartilhados no iPad?</string>
     <string name="helper_remove_pad">Desinstalar o PortalOS Assistant e sua extensão de compartilhamento do iPad?</string>
     <string name="helper_unavailable">Esta versão não inclui o PortalOS Assistant.</string>
-    <string name="helper_install_confirm">Instalar o iDroid Assistant no iOS? Ele substitui o iDroid Clip.</string>
+    <string name="helper_install_confirm">Instalar o PortalOS Assistant no iOS? Ele substitui o PortalOS Clip.</string>
     <string name="helper_remove_confirm">Desinstalar o PortalOS Assistant? Isso remove as transferências da área de transferência e a extensão de compartilhamento do iOS.</string>
     <string name="helper_install">Instalar</string>
     <string name="helper_update">Atualizar assistente</string>
@@ -327,8 +327,8 @@
     <string name="about_source">Código-fonte</string>
     <string name="about_releases">Todas as versões</string>
     <string name="about_firmware">O firmware do iOS é software da Apple, baixado dos servidores da Apple e usado sob a licença da Apple; o PortalOS não contém nada dele. O PortalOS não é afiliado à Apple nem ao Google.</string>
-    <string name="about_trademark">O nome iDroid e sua imagem são do projeto: a licença do código não concede direitos sobre eles (TRADEMARKS.md no código-fonte).</string>
-    <string name="licenses_body">O iDroid é software livre: você pode redistribuí-lo e modificá-lo sob a GNU General Public License, versão 3 ou (a seu critério) qualquer versão posterior. Ele vem sem garantia.</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Avisos dos componentes</string>
     <string name="licenses_components">Partes de terceiros</string>

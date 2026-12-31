@@ -14,7 +14,7 @@
     <string name="back">Zpět</string>
     <string name="retry">Zkontrolovat znovu</string>
 
-    <string name="welcome_title">Vítejte v iDroidu</string>
+    <string name="welcome_title">Vítejte v PortalOS</string>
     <string name="welcome_note">Firmware se stáhne ze serverů Apple a jednou připraví; mezitím můžete aplikaci opustit. Jde o software společnosti Apple: jeho stažením souhlasíte s jeho používáním podle licence Apple.</string>
     <string name="welcome_start">Začít</string>
     <string name="welcome_choose">Vyberte, co chcete spustit. Ostatní systémy lze přidat později v Nastavení.</string>
@@ -84,7 +84,7 @@
     <string name="battery_off">Vypnuto pro PortalOS</string>
     <string name="battery_on">Zapnuto: Android může zastavit stahování nebo iOS na pozadí</string>
     <string name="battery_allow">Povolit běh na pozadí</string>
-    <string name="vendor_hint">Na některých telefonech (Xiaomi, Huawei, OPPO, vivo…) povolte iDroidu v systémovém nastavení aplikací také automatické spouštění a běh na pozadí.</string>
+    <string name="vendor_hint">Na některých telefonech (Xiaomi, Huawei, OPPO, vivo…) povolte PortalOS v systémovém nastavení aplikací také automatické spouštění a běh na pozadí.</string>
 
     <string name="firmware_title">Firmware iOS</string>
     <string name="firmware_body">%5$s %1$s (%2$s) pro %3$s, ze serverů Apple: %4$s ke stažení, pouze části, které PortalOS používá.</string>
@@ -164,7 +164,7 @@
     <string name="helper_install_pad">Nainstalovat PortalOS Assistant pro otevírání sdílených souborů IPA a TIPA na iPadu?</string>
     <string name="helper_remove_pad">Odinstalovat PortalOS Assistant a jeho rozšíření pro sdílení na iPadu?</string>
     <string name="helper_unavailable">Toto sestavení neobsahuje PortalOS Assistant.</string>
-    <string name="helper_install_confirm">Nainstalovat iDroid Assistant do iOS? Nahradí iDroid Clip.</string>
+    <string name="helper_install_confirm">Nainstalovat PortalOS Assistant do iOS? Nahradí PortalOS Clip.</string>
     <string name="helper_remove_confirm">Odinstalovat PortalOS Assistant? Tím odstraníte přenosy schránky a rozšíření sdílení v iOS.</string>
     <string name="helper_install">Nainstalovat</string>
     <string name="helper_update">Aktualizovat asistenta</string>
@@ -178,7 +178,7 @@
     <string name="ipa_not_ipa">Vyberte soubor IPA nebo TIPA: %1$s</string>
     <string name="ipa_not_zip">%1$s není soubor IPA (není to archiv ZIP).</string>
     <string name="ipa_no_payload">%1$s neobsahuje žádnou aplikaci (chybí složka Payload).</string>
-    <string name="ipa_no_ios">Nejprve v iDroidu nastavte iOS.</string>
+    <string name="ipa_no_ios">Nejprve v PortalOS nastavte iOS.</string>
     <string name="ipa_storage_full">Při rozbalování IPA došlo úložiště. Uvolněte místo a zkuste to znovu.</string>
     <string name="ipa_no_space">Nedostatek úložiště: potřeba %1$s, volné %2$s.</string>
     <string name="ipa_phone_only">Aplikace se instalují na iPhone nebo iPad: nejprve na některý z nich přepněte v Nastavení.</string>
@@ -210,7 +210,7 @@
     <string name="settings_language">Jazyk</string>
     <string name="settings_language_app">Jazyk aplikace</string>
     <string name="settings_language_system">Výchozí systémový</string>
-    <string name="settings_language_note">Rozhraní iDroidu používá tento jazyk.</string>
+    <string name="settings_language_note">Rozhraní PortalOS používá tento jazyk.</string>
     <string name="settings_language_guest">Jazyk systému hosta</string>
     <string name="settings_language_guest_system">Podle Androidu</string>
     <string name="settings_language_guest_note">Systém hosta použije tento jazyk při příštím spuštění.</string>
@@ -254,7 +254,7 @@
     <string name="settings_pin_screen_off">Systémová gesta Androidu zůstávají aktivní na horním a spodním okraji</string>
     <string name="location_access">Oprávnění k poloze Androidu</string>
     <string name="location_allowed">Povoleno. Každá aplikace také vyžaduje oprávnění v hostovi.</string>
-    <string name="location_denied">Vypnuto. Chcete-li používat polohu v Mapách, otevřete Oprávnění → Poloha a povolte přístup při používání iDroidu.</string>
+    <string name="location_denied">Vypnuto. Chcete-li používat polohu v Mapách, otevřete Oprávnění → Poloha a povolte přístup při používání PortalOS.</string>
     <string name="settings_audio_effects">Systémové zvukové efekty</string>
     <string name="settings_audio_effects_on">Směrovat zvuk hosta přes běžný mixážní pult, aby mohlo zařízení použít systémové efekty (např. Dolby Atmos / prostorový zvuk, pokud je vaše zařízení a sluchátka podporují), což může zlepšit kvalitu zvuku. Vypněte, pokud zaznamenáte problémy se synchronizací haptiky.</string>
     <string name="settings_audio_effects_off">Cesta s nízkou latencí (výchozí), udržuje vyzvánění a vibrace synchronizované</string>
@@ -345,8 +345,8 @@
     <string name="about_source">Zdrojový kód</string>
     <string name="about_releases">Všechna vydání</string>
     <string name="about_firmware">Firmware iOS je software společnosti Apple stažený ze serverů Apple a používaný pod licencí Apple; PortalOS žádný neobsahuje. PortalOS není spojen se společností Apple ani Google.</string>
-    <string name="about_trademark">Název iDroid a jeho obrázek patří projektu: licence kódu k nim neuděluje žádná práva (TRADEMARKS.md ve zdrojovém kódu).</string>
-    <string name="licenses_body">iDroid je svobodný software: můžete jej šířit a upravovat pod licencí GNU General Public License verze 3 nebo (podle vašeho uvážení) jakékoli novější verze. Poskytuje se bez jakékoli záruky.</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Upozornění k součástem</string>
     <string name="licenses_components">Součásti třetích stran</string>
@@ -406,8 +406,8 @@
     <string name="settings_packages_detail">Stáhnout a nainstalovat nástroje Procursus CLI, dpkg/apt a Irisin do /var/jb</string>
     <string name="settings_packages_confirm">Povolit Irisin?</string>
     <string name="settings_packages_enable">Povolit</string>
-    <string name="settings_packages_warning">Pouze pro vzdělávací účely. Irisin je ve výchozím nastavení vypnutý. Irisin a bootstrap Procursus nejsou součástí iDroidu: povolením se stáhnou (asi 26 MB) ze svých projektů (github.com/Lakr233 a apt.procurs.us) pod vlastními licencemi a při příštím spuštění se nainstalují. Opětovné povolení použije stávající prostředí bez obnovení odebraných balíčků. Instalujte pouze důvěryhodné balíčky. Mohou spouštět skripty a upravovat soubory hosta.\n\nVkládání tweaků vyžaduje vlastní přepínač a nainstalovaný injektor. Vypnutí Irisinu zachová nainstalované balíčky a ikony.</string>
-    <string name="settings_packages_replace">Prostředí nainstalované starší verzí iDroidu (Sileo) bude smazáno se všemi balíčky a jejich nastavením.</string>
+    <string name="settings_packages_warning">Pouze pro vzdělávací účely. Irisin je ve výchozím nastavení vypnutý. Irisin a bootstrap Procursus nejsou součástí PortalOS: povolením se stáhnou (asi 26 MB) ze svých projektů (github.com/Lakr233 a apt.procurs.us) pod vlastními licencemi a při příštím spuštění se nainstalují. Opětovné povolení použije stávající prostředí bez obnovení odebraných balíčků. Instalujte pouze důvěryhodné balíčky. Mohou spouštět skripty a upravovat soubory hosta.\n\nVkládání tweaků vyžaduje vlastní přepínač a nainstalovaný injektor. Vypnutí Irisinu zachová nainstalované balíčky a ikony.</string>
+    <string name="settings_packages_replace">Prostředí nainstalované starší verzí PortalOS (Sileo) bude smazáno se všemi balíčky a jejich nastavením.</string>
     <string name="settings_packages_downloading">Stahování Irisinu a bootstrapu Procursus… %1$d%%</string>
     <string name="settings_packages_download_failed">Irisin a bootstrap Procursus se nepodařilo stáhnout. Irisin zůstává vypnutý.\n\n%1$s</string>
     <string name="settings_tweaks">Povolit vkládání tweaků</string>
@@ -436,5 +436,5 @@
     <string name="media_play">Přehrát</string>
     <string name="media_previous">Předchozí</string>
     <string name="settings_background_audio">Přehrávat na pozadí</string>
-    <string name="settings_background_audio_detail">iOS pokračuje v přehrávání po opuštění iDroidu nebo zamčení obrazovky s ovládáním v oznámení a na sluchátkách.</string>
+    <string name="settings_background_audio_detail">iOS pokračuje v přehrávání po opuštění PortalOS nebo zamčení obrazovky s ovládáním v oznámení a na sluchátkách.</string>
 </resources>

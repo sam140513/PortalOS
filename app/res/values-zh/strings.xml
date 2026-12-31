@@ -170,7 +170,7 @@
     <string name="helper_install_pad">在 iPad 中安装 PortalOS 助手，以便从分享菜单安装 IPA、TIPA 文件？</string>
     <string name="helper_remove_pad">是否卸载 PortalOS 助手及其 iPad 分享扩展？</string>
     <string name="helper_unavailable">此版本未包含 PortalOS 助手。</string>
-    <string name="helper_install_confirm">在 iOS 中安装 iDroid 助手？助手会替代原有的 iDroid Clip。</string>
+    <string name="helper_install_confirm">在 iOS 中安装 PortalOS 助手？助手会替代原有的 PortalOS Clip。</string>
     <string name="helper_remove_confirm">是否卸载 PortalOS 助手？卸载后将无法从 iOS 分享安装包或传递剪贴板文字。</string>
     <string name="helper_install">安装</string>
     <string name="helper_update">更新助手</string>
@@ -361,8 +361,8 @@
     <string name="about_source">源代码</string>
     <string name="about_releases">所有版本</string>
     <string name="about_firmware">iOS 固件是 Apple 的软件，从 Apple 的服务器下载，按 Apple 的许可协议使用；PortalOS 本身不含任何固件。PortalOS 与 Apple、Google 均无关联。</string>
-    <string name="about_trademark">iDroid 的名称和图标属于本项目：代码的许可证不授予对它们的任何权利（见源代码中的 TRADEMARKS.md）。</string>
-    <string name="licenses_body">iDroid 是自由软件：你可以按 GNU 通用公共许可证第 3 版或（由你选择）任何更新的版本分发和修改它。它不提供任何担保。</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU 通用公共许可证</string>
     <string name="licenses_notices">各组件的许可声明</string>
     <string name="licenses_components">第三方组件</string>

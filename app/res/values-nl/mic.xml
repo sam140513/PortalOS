@@ -2,7 +2,7 @@
 <resources>
     <string name="mic_input">Microfoon</string>
     <string name="mic_disabled">Uit · Verborgen voor iOS. Camera-audio wordt bijgewerkt bij de volgende herstart.</string>
-    <string name="mic_enabled">Aan · Beschikbaar terwijl iDroid focus heeft. Camera-audio wordt bijgewerkt bij de volgende herstart.</string>
-    <string name="mic_denied">Sta microfoontoegang voor iDroid toe in de Android-instellingen, keer hier terug en schakel de microfoon in.</string>
+    <string name="mic_enabled">Aan · Beschikbaar terwijl PortalOS focus heeft. Camera-audio wordt bijgewerkt bij de volgende herstart.</string>
+    <string name="mic_denied">Sta microfoontoegang voor PortalOS toe in de Android-instellingen, keer hier terug en schakel de microfoon in.</string>
     <string name="mic_revoked">Aan, machtiging ontbreekt. Tik om uit te schakelen.</string>
 </resources>

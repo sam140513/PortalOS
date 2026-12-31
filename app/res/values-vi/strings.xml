@@ -167,7 +167,7 @@
     <string name="helper_install_pad">Cài PortalOS Assistant để mở tệp IPA và TIPA chia sẻ trên iPad?</string>
     <string name="helper_remove_pad">Gỡ cài đặt PortalOS Assistant và tiện ích chia sẻ trên iPad?</string>
     <string name="helper_unavailable">Bản dựng này không kèm PortalOS Assistant.</string>
-    <string name="helper_install_confirm">Cài đặt iDroid Assistant trên iOS? Ứng dụng này sẽ thay thế iDroid Clip.</string>
+    <string name="helper_install_confirm">Cài đặt PortalOS Assistant trên iOS? Ứng dụng này sẽ thay thế PortalOS Clip.</string>
     <string name="helper_remove_confirm">Gỡ cài đặt PortalOS Assistant? Tính năng chuyển bộ nhớ tạm và tiện ích chia sẻ iOS sẽ bị gỡ.</string>
     <string name="helper_install">Cài đặt</string>
     <string name="helper_update">Cập nhật trợ lý</string>
@@ -344,8 +344,8 @@
     <string name="about_source">Mã nguồn</string>
     <string name="about_releases">Tất cả bản phát hành</string>
     <string name="about_firmware">Firmware iOS là phần mềm của Apple, được tải từ máy chủ Apple và dùng theo giấy phép của Apple; PortalOS không chứa firmware này. PortalOS không liên kết với Apple hay Google.</string>
-    <string name="about_trademark">Tên iDroid và biểu tượng thuộc về dự án: giấy phép mã nguồn không cấp quyền sử dụng chúng (xem TRADEMARKS.md).</string>
-    <string name="licenses_body">iDroid là phần mềm tự do: bạn có thể phân phối lại và sửa đổi theo giấy phép GNU General Public License phiên bản 3 hoặc mới hơn. Phần mềm không đi kèm bảo hành.</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Thông báo các thành phần</string>
     <string name="licenses_components">Thành phần từ bên thứ ba</string>

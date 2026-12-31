@@ -161,7 +161,7 @@
     <string name="helper_install_pad">PortalOS Assistant installeren om gedeelde IPA- en TIPA-bestanden op iPad te openen?</string>
     <string name="helper_remove_pad">PortalOS Assistant en de bijbehorende iPad-deelextensie verwijderen?</string>
     <string name="helper_unavailable">Deze build bevat geen PortalOS Assistant.</string>
-    <string name="helper_install_confirm">iDroid Assistant in iOS installeren? Dit vervangt iDroid Clip.</string>
+    <string name="helper_install_confirm">PortalOS Assistant in iOS installeren? Dit vervangt PortalOS Clip.</string>
     <string name="helper_remove_confirm">PortalOS Assistant verwijderen? Dit verwijdert klembordoverdracht en de iOS-deelextensie.</string>
     <string name="helper_install">Installeren</string>
     <string name="helper_update">Assistent bijwerken</string>
@@ -341,8 +341,8 @@
     <string name="about_source">Broncode</string>
     <string name="about_releases">Alle releases</string>
     <string name="about_firmware">De iOS-firmware is software van Apple, gedownload van de servers van Apple en gebruikt onder de licentie van Apple; PortalOS bevat niets daarvan. PortalOS is niet gelieerd aan Apple of Google.</string>
-    <string name="about_trademark">De naam iDroid en de afbeelding zijn van het project: de licentie van de code verleent er geen rechten op (TRADEMARKS.md in de broncode).</string>
-    <string name="licenses_body">iDroid is vrije software: je kunt deze verspreiden en wijzigen onder de GNU General Public License, versie 3 of (naar keuze) een latere versie. Het wordt geleverd zonder enige garantie.</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Kennisgevingen van de onderdelen</string>
     <string name="licenses_components">Onderdelen van anderen</string>

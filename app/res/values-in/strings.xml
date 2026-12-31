@@ -169,7 +169,7 @@
     <string name="helper_install_pad">Instal PortalOS Assistant untuk membuka file IPA dan TIPA yang dibagikan di iPad?</string>
     <string name="helper_remove_pad">Uninstal PortalOS Assistant dan ekstensi berbagi iPad-nya?</string>
     <string name="helper_unavailable">Build ini tidak menyertakan PortalOS Assistant.</string>
-    <string name="helper_install_confirm">Instal iDroid Assistant di iOS? Ini menggantikan iDroid Clip.</string>
+    <string name="helper_install_confirm">Instal PortalOS Assistant di iOS? Ini menggantikan PortalOS Clip.</string>
     <string name="helper_remove_confirm">Uninstal PortalOS Assistant? Ini akan menghapus transfer papan klip dan ekstensi berbagi iOS.</string>
     <string name="helper_install">Instal</string>
     <string name="helper_update">Perbarui asisten</string>
@@ -360,8 +360,8 @@
     <string name="about_source">Kode sumber</string>
     <string name="about_releases">Semua rilis</string>
     <string name="about_firmware">Firmware iOS adalah perangkat lunak milik Apple yang diunduh dari server Apple dan digunakan sesuai lisensi Apple; PortalOS tidak menyertakan bagian apa pun darinya. PortalOS tidak berafiliasi dengan Apple maupun Google.</string>
-    <string name="about_trademark">Nama iDroid dan logonya adalah milik proyek ini: lisensi kode tidak memberikan hak atas keduanya (lihat TRADEMARKS.md di kode sumber).</string>
-    <string name="licenses_body">iDroid adalah perangkat lunak bebas: Anda dapat menyebarluaskan dan mengubahnya sesuai GNU General Public License versi 3 atau (sesuai pilihan Anda) versi yang lebih baru. Perangkat lunak ini disediakan tanpa jaminan apa pun.</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Pemberitahuan komponen</string>
     <string name="licenses_components">Komponen pihak ketiga</string>

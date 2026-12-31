@@ -2061,12 +2061,15 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         return pm != null && pm.isPowerSaveMode();
     }
 
-    /** The rate to ask for now: `requestedHz`, capped at the saver rate (60 Hz) under saver. */
+    /** The rate to ask for now: `requestedHz`, capped by Settings' refresh mode and saver (60 Hz). */
     private int effectiveHz(boolean saver) {
-        if (!saver) return requestedHz;
-        int hz = Math.round(Gpu.allowedRate(getContext(), true));
-        if (hz < 10) hz = 60;
-        return requestedHz > 0 ? Math.min(hz, requestedHz) : hz;
+        int hz = requestedHz;
+        int modeLimit = Gpu.RefreshMode.current(getContext()).hz;
+        if (modeLimit > 0) hz = hz > 0 ? Math.min(hz, modeLimit) : modeLimit;
+        if (!saver) return hz;
+        int saverHz = Math.round(Gpu.allowedRate(getContext(), true));
+        if (saverHz < 10) saverHz = 60;
+        return hz > 0 ? Math.min(saverHz, hz) : saverHz;
     }
 
     /**

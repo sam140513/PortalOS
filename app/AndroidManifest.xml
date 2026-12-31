@@ -98,6 +98,13 @@
         <!-- The settings, in a task of their own: opening them from the launcher's shortcut
              (which clears the task it starts in) leaves iOS's task as it is. -->
         <activity
+            android:name=".PortalHubActivity"
+            android:exported="false"
+            android:label="PortalOS"
+            android:theme="@style/Theme.Idroid"
+            android:taskAffinity="com.custom.myoslauncher.settings"
+            android:screenOrientation="portrait" />
+        <activity
             android:name=".SettingsActivity"
             android:exported="false"
             android:label="@string/settings_title"

@@ -161,7 +161,7 @@
     <string name="helper_install_pad">I-install ang PortalOS Assistant upang buksan ang mga ibinahaging IPA at TIPA file sa iPad?</string>
     <string name="helper_remove_pad">I-uninstall ang PortalOS Assistant at ang iPad share extension nito?</string>
     <string name="helper_unavailable">Hindi kasama sa build na ito ang PortalOS Assistant.</string>
-    <string name="helper_install_confirm">I-install ang iDroid Assistant sa iOS? Pinapalitan nito ang iDroid Clip.</string>
+    <string name="helper_install_confirm">I-install ang PortalOS Assistant sa iOS? Pinapalitan nito ang PortalOS Clip.</string>
     <string name="helper_remove_confirm">I-uninstall ang PortalOS Assistant? Tinatanggal nito ang paglilipat ng clipboard at ang iOS share extension.</string>
     <string name="helper_install">I-install</string>
     <string name="helper_update">I-update ang assistant</string>
@@ -340,8 +340,8 @@
     <string name="about_source">Source code</string>
     <string name="about_releases">Lahat ng release</string>
     <string name="about_firmware">Ang firmware ng iOS ay software ng Apple, na dina-download mula sa mga server ng Apple at ginagamit sa ilalim ng lisensya ng Apple; walang laman nito ang PortalOS. Hindi kaakibat ang PortalOS sa Apple o Google.</string>
-    <string name="about_trademark">Ang pangalang iDroid at ang larawan nito ay pag-aari ng proyekto: hindi nagbibigay ng karapatan sa mga ito ang lisensya ng code (TRADEMARKS.md sa source).</string>
-    <string name="licenses_body">Ang iDroid ay libreng software: maaari mo itong ipasa at baguhin sa ilalim ng GNU General Public License, bersyon 3 o (sa iyong opsyon) anumang mas bagong bersyon. Walang kasamang warranty ito.</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Mga abiso ng mga bahagi</string>
     <string name="licenses_components">Mga bahagi mula sa iba</string>

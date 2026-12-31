@@ -163,7 +163,7 @@
     <string name="helper_install_pad">Zainstalować PortalOS Assistant do otwierania udostępnionych plików IPA i TIPA na iPadzie?</string>
     <string name="helper_remove_pad">Odinstalować PortalOS Assistant i jego rozszerzenie udostępniania na iPadzie?</string>
     <string name="helper_unavailable">Ta kompilacja nie zawiera PortalOS Assistant.</string>
-    <string name="helper_install_confirm">Zainstalować iDroid Assistant w iOS? Zastąpi on iDroid Clip.</string>
+    <string name="helper_install_confirm">Zainstalować PortalOS Assistant w iOS? Zastąpi on PortalOS Clip.</string>
     <string name="helper_remove_confirm">Odinstalować PortalOS Assistant? Spowoduje to usunięcie przesyłania schowka i rozszerzenia udostępniania iOS.</string>
     <string name="helper_install">Zainstaluj</string>
     <string name="helper_update">Zaktualizuj asystenta</string>
@@ -343,8 +343,8 @@
     <string name="about_source">Kod źródłowy</string>
     <string name="about_releases">Wszystkie wydania</string>
     <string name="about_firmware">Oprogramowanie układowe iOS jest oprogramowaniem Apple, pobieranym z serwerów Apple i używanym na licencji Apple; PortalOS nie zawiera żadnej jego części. PortalOS nie jest powiązany z Apple ani Google.</string>
-    <string name="about_trademark">Nazwa iDroid i jej grafika należą do projektu: licencja kodu nie przyznaje do nich żadnych praw (TRADEMARKS.md w źródłach).</string>
-    <string name="licenses_body">iDroid jest wolnym oprogramowaniem: możesz je rozpowszechniać i modyfikować na warunkach licencji GNU General Public License w wersji 3 lub (według własnego wyboru) dowolnej późniejszej. Nie obejmuje go żadna gwarancja.</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Noty o komponentach</string>
     <string name="licenses_components">Komponenty innych autorów</string>
@@ -434,5 +434,5 @@
     <string name="media_play">Odtwórz</string>
     <string name="media_previous">Poprzedni</string>
     <string name="settings_background_audio">Odtwarzaj w tle</string>
-    <string name="settings_background_audio_detail">iOS kontynuuje odtwarzanie po opuszczeniu iDroida lub zablokowaniu ekranu, ze sterowaniem w powiadomieniu i na zestawie słuchawkowym.</string>
+    <string name="settings_background_audio_detail">iOS kontynuuje odtwarzanie po opuszczeniu PortalOS lub zablokowaniu ekranu, ze sterowaniem w powiadomieniu i na zestawie słuchawkowym.</string>
 </resources>

@@ -163,7 +163,7 @@
     <string name="helper_install_pad">PortalOS Assistant installieren, um geteilte IPA- und TIPA-Dateien auf dem iPad zu öffnen?</string>
     <string name="helper_remove_pad">PortalOS Assistant und seine iPad-Teilen-Erweiterung deinstallieren?</string>
     <string name="helper_unavailable">Diese Version enthält PortalOS Assistant nicht.</string>
-    <string name="helper_install_confirm">iDroid Assistant in iOS installieren? Es ersetzt iDroid Clip.</string>
+    <string name="helper_install_confirm">PortalOS Assistant in iOS installieren? Es ersetzt PortalOS Clip.</string>
     <string name="helper_remove_confirm">PortalOS Assistant deinstallieren? Dadurch entfallen Zwischenablage-Übertragungen und die iOS-Teilen-Erweiterung.</string>
     <string name="helper_install">Installieren</string>
     <string name="helper_update">Assistant aktualisieren</string>
@@ -331,8 +331,8 @@
     <string name="about_source">Quellcode</string>
     <string name="about_releases">Alle Releases</string>
     <string name="about_firmware">Die iOS-Firmware ist Apples Software, heruntergeladen von Apples Servern und unter Apples Lizenz verwendet; PortalOS enthält nichts davon. PortalOS ist weder mit Apple noch mit Google verbunden.</string>
-    <string name="about_trademark">Der Name iDroid und sein Bild gehören dem Projekt: Die Lizenz des Codes gewährt keine Rechte daran (TRADEMARKS.md im Quellcode).</string>
-    <string name="licenses_body">iDroid ist freie Software: Du darfst es unter der GNU General Public License, Version 3 oder (nach deiner Wahl) jeder späteren Version, weitergeben und ändern. Es kommt ohne Gewährleistung.</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Hinweise zu den Bestandteilen</string>
     <string name="licenses_components">Teile von anderen</string>

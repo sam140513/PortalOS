@@ -164,7 +164,7 @@
     <string name="helper_install_pad">Pasang PortalOS Assistant untuk membuka fail IPA dan TIPA yang dikongsi pada iPad?</string>
     <string name="helper_remove_pad">Nyahpasang PortalOS Assistant dan sambungan kongsi iPad-nya?</string>
     <string name="helper_unavailable">Binaan ini tidak menyertakan PortalOS Assistant.</string>
-    <string name="helper_install_confirm">Pasang iDroid Assistant dalam iOS? Ia menggantikan iDroid Clip.</string>
+    <string name="helper_install_confirm">Pasang PortalOS Assistant dalam iOS? Ia menggantikan PortalOS Clip.</string>
     <string name="helper_remove_confirm">Nyahpasang PortalOS Assistant? Ini mengalih keluar pemindahan papan keratan dan sambungan kongsi iOS.</string>
     <string name="helper_install">Pasang</string>
     <string name="helper_update">Kemas kini pembantu</string>
@@ -345,8 +345,8 @@
     <string name="about_source">Kod sumber</string>
     <string name="about_releases">Semua keluaran</string>
     <string name="about_firmware">Perisian tegar iOS ialah perisian Apple, dimuat turun dari pelayan Apple dan digunakan di bawah lesen Apple; PortalOS tidak mengandungi apa-apa daripadanya. PortalOS tidak bersekutu dengan Apple atau Google.</string>
-    <string name="about_trademark">Nama iDroid dan gambarnya adalah milik projek: lesen kod tidak memberikan sebarang hak ke atasnya (TRADEMARKS.md dalam sumber).</string>
-    <string name="licenses_body">iDroid ialah perisian bebas: anda boleh mengedarkannya semula dan mengubahnya di bawah Lesen Awam Am GNU, versi 3 atau (mengikut pilihan anda) mana-mana versi yang lebih baharu. Ia datang tanpa sebarang waranti.</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">Lesen Awam Am GNU</string>
     <string name="licenses_notices">Notis bahagian</string>
     <string name="licenses_components">Bahagian daripada pihak lain</string>

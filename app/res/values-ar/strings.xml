@@ -162,7 +162,7 @@
     <string name="helper_install_pad">تثبيت PortalOS Assistant لفتح ملفات IPA وTIPA المشتركة على iPad؟</string>
     <string name="helper_remove_pad">إلغاء تثبيت PortalOS Assistant وامتداد المشاركة الخاص به على iPad؟</string>
     <string name="helper_unavailable">هذا الإصدار لا يتضمن PortalOS Assistant.</string>
-    <string name="helper_install_confirm">تثبيت iDroid Assistant في iOS؟ سيحل محل iDroid Clip.</string>
+    <string name="helper_install_confirm">تثبيت PortalOS Assistant في iOS؟ سيحل محل PortalOS Clip.</string>
     <string name="helper_remove_confirm">إلغاء تثبيت PortalOS Assistant؟ سيؤدي ذلك إلى إزالة نقل الحافظة وامتداد المشاركة في iOS.</string>
     <string name="helper_install">تثبيت</string>
     <string name="helper_update">تحديث المساعد</string>
@@ -326,8 +326,8 @@
     <string name="about_source">الشيفرة المصدرية</string>
     <string name="about_releases">جميع الإصدارات</string>
     <string name="about_firmware">البرامج الثابتة لنظام iOS هي برمجيات Apple، تُنزَّل من خوادم Apple وتُستخدم وفق ترخيص Apple؛ ولا يحتوي PortalOS على أي جزء منها. لا يرتبط PortalOS بشركة Apple أو Google.</string>
-    <string name="about_trademark">اسم iDroid وصورته ملك للمشروع: ترخيص الشيفرة لا يمنح أي حقوق فيهما (انظر TRADEMARKS.md في الشيفرة المصدرية).</string>
-    <string name="licenses_body">iDroid برنامج حر: يمكنك إعادة توزيعه وتعديله وفق رخصة جنو العمومية العامة (GNU General Public License)، الإصدار 3 أو (حسب اختيارك) أي إصدار لاحق. ويأتي دون أي ضمان.</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">إشعارات المكونات</string>
     <string name="licenses_components">مكونات من آخرين</string>

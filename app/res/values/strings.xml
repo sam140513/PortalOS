@@ -408,8 +408,8 @@
     <string name="about_source">Source code</string>
     <string name="about_releases">All releases</string>
     <string name="about_firmware">The iOS firmware is Apple\'s software, downloaded from Apple\'s servers and used under Apple\'s license; PortalOS contains none of it. PortalOS is not affiliated with Apple or Google.</string>
-    <string name="about_trademark">PortalOS is a custom fork based on iDroid. The name iDroid and its original logo are reserved trademarks of the iDroid project (TRADEMARKS.md in the source).</string>
-    <string name="licenses_body">PortalOS (based on iDroid) is free software: you can pass it on and change it under the GNU General Public License, version 3 or (at your option) any later version. It comes with no warranty.</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Notices of the parts</string>
     <string name="licenses_components">Parts from others</string>

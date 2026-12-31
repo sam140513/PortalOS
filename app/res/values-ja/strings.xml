@@ -162,7 +162,7 @@
     <string name="helper_install_pad">iPad で共有された IPA・TIPA ファイルを開くために PortalOS アシスタントをインストールしますか？</string>
     <string name="helper_remove_pad">PortalOS アシスタントと iPad 用の共有拡張機能をアンインストールしますか？</string>
     <string name="helper_unavailable">このビルドには PortalOS アシスタントが含まれていません。</string>
-    <string name="helper_install_confirm">iOS に iDroid アシスタントをインストールしますか？従来の iDroid Clip を置き換えます。</string>
+    <string name="helper_install_confirm">iOS に PortalOS アシスタントをインストールしますか？従来の PortalOS Clip を置き換えます。</string>
     <string name="helper_remove_confirm">PortalOS アシスタントをアンインストールしますか？クリップボード転送と iOS 共有拡張機能も削除されます。</string>
     <string name="helper_install">インストール</string>
     <string name="helper_update">アシスタントを更新</string>
@@ -325,8 +325,8 @@
     <string name="about_source">ソースコード</string>
     <string name="about_releases">すべてのリリース</string>
     <string name="about_firmware">iOS ファームウェアは Apple のソフトウェアであり、Apple のサーバーからダウンロードされ Apple のライセンスのもとで使用されます。PortalOS 自体には一切含まれていません。PortalOS は Apple および Google とは無関係です。</string>
-    <string name="about_trademark">iDroid の名称とロゴは本プロジェクトに帰属します。コードのライセンスはこれらに対する権利を付与しません（ソース内の TRADEMARKS.md を参照）。</string>
-    <string name="licenses_body">iDroid はフリーソフトウェアです。GNU 一般公衆利用許諾書（GPL）バージョン 3 または（任意で）それ以降のバージョンの条件のもとで再配布・改変できます。無保証で提供されます。</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU 一般公衆利用許諾書</string>
     <string name="licenses_notices">各コンポーネントの権利表記</string>
     <string name="licenses_components">サードパーティ製コンポーネント</string>

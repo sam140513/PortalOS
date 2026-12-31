@@ -1,0 +1,757 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package com.custom.myoslauncher
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.custom.myoslauncher.ui.ActionBar
+import com.custom.myoslauncher.ui.AlertButton
+import com.custom.myoslauncher.ui.Hue
+import com.custom.myoslauncher.ui.LocalOverlay
+import com.custom.myoslauncher.ui.LocalPalette
+import com.custom.myoslauncher.ui.Mark
+import com.custom.myoslauncher.ui.NoteItem
+import com.custom.myoslauncher.ui.Page
+import com.custom.myoslauncher.ui.Palette
+import com.custom.myoslauncher.ui.RowItem
+import com.custom.myoslauncher.ui.Section
+import com.custom.myoslauncher.ui.SectionCard
+import com.custom.myoslauncher.ui.Sign
+import com.custom.myoslauncher.ui.Signs
+import com.custom.myoslauncher.ui.Text
+import com.custom.myoslauncher.ui.Tile
+import com.custom.myoslauncher.ui.Type
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.Locale
+import kotlin.concurrent.thread
+
+/**
+ * PortalOS revamped Compose hub & settings screen inspired by Androi's clean card layout:
+ * - Active OS hero card with live status, Start/Resume, App Store, and Restart actions
+ * - Dual-version selector (iOS 27 across all 7 native ikernel devices, plus honest iOS 18.7.2
+ *   Androi/androk card with official IPSW specs & release link)
+ * - One-tap Smoothness presets tuned from live SM6475 / Adreno 710 logs
+ * - Clean categorized settings cards + live search + Remove iOS storage manager
+ */
+class PortalHubActivity : ScreenActivity() {
+    private var selectedOsTab by mutableIntStateOf(0) // 0 = iOS 27 (native), 1 = iOS 18.7.2 (Androi)
+    private var query by mutableStateOf("")
+    private var deleting by mutableStateOf(false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowBrightness.apply(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        WindowBrightness.apply(this)
+        changed()
+    }
+
+    @Composable
+    override fun Content() {
+        val c = this@PortalHubActivity
+        val active = remember(revision) { Device.current(c) }
+        val installed = remember(revision) { active.installed(c) }
+        val freeBytes = remember(revision) { Setup.freeStorage(c) }
+        val preset = remember(revision) { Gpu.SmoothnessPreset.current(c) }
+        val gpuSummary = remember(revision) { Gpu.socTuningSummary(c) }
+        var running by remember { mutableStateOf(false) }
+        var waiting by remember { mutableIntStateOf(0) }
+        LaunchedEffect(revision) {
+            running = withContext(Dispatchers.IO) { Kernel.panelAnswers(applicationContext) }
+            waiting = withContext(Dispatchers.IO) { BootedSettings.waiting(applicationContext) }
+        }
+
+        val overlay = LocalOverlay.current
+        val bar: (@Composable () -> Unit)? = if (waiting > 0 && running) {
+            {
+                ActionBar(
+                    resources.getQuantityString(R.plurals.settings_waiting, waiting, waiting),
+                    getString(R.string.settings_waiting_detail),
+                    getString(R.string.settings_waiting_restart),
+                ) {
+                    if (DownloadService.running() || Installer.busy()) {
+                        overlay.alert(
+                            getString(R.string.settings_serial_restart, active.system),
+                            getString(R.string.settings_device_busy),
+                            AlertButton(getString(android.R.string.ok)),
+                        )
+                    } else {
+                        overlay.alert(
+                            getString(R.string.settings_serial_restart, active.system),
+                            getString(R.string.settings_waiting_restart_detail, active.system),
+                            AlertButton(getString(R.string.update_later)),
+                            AlertButton(
+                                getString(R.string.settings_waiting_restart),
+                                danger = true,
+                                onClick = ::restartGuest,
+                            ),
+                        )
+                    }
+                }
+            }
+        } else null
+
+        Page("PortalOS", getString(R.string.back), ::finish, bar) {
+            HeroCard(active, installed, running, freeBytes)
+            SearchField(query) { query = it }
+
+            val q = query.trim().lowercase(Locale.ROOT)
+            if (q.isEmpty()) {
+                OsVersionTabs(selectedOsTab) { selectedOsTab = it }
+                if (selectedOsTab == 0) {
+                    NativeDevicesSection(active)
+                } else {
+                    Ios18AndroiSection()
+                }
+                SmoothnessSection(preset, gpuSummary, running)
+            }
+
+            settingsSections(active, q).forEach { SectionCard(it) }
+        }
+    }
+
+    @Composable
+    private fun HeroCard(active: Device, installed: Boolean, running: Boolean, freeBytes: Long) {
+        val statusText = when {
+            running -> "Running"
+            installed -> "Ready"
+            else -> "Setup needed"
+        }
+        val statusColor = when {
+            running -> Color(0xFF34D399)
+            installed -> Color(0xFF60A5FA)
+            else -> Color(0xFFFBBF24)
+        }
+        val gradient = Brush.linearGradient(
+            listOf(Color(0xFF0A4EB8), Color(0xFF1D4ED8), Color(0xFF4338CA)),
+        )
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(gradient)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(statusColor))
+                    Text(statusText, style = Type.footnote, color = Color.White.copy(alpha = 0.92f))
+                }
+                Box(
+                    Modifier.clip(RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        "${formatBytes(freeBytes)} free",
+                        style = Type.footnote,
+                        color = Color.White,
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "${active.system} ${active.version}",
+                    style = Type.title,
+                    color = Color.White,
+                )
+                Text(
+                    "${active.name} · Build ${active.build} · PortalOS ${UpdateCheck.currentVersion(this@PortalHubActivity)}",
+                    style = Type.subhead,
+                    color = Color.White.copy(alpha = 0.80f),
+                )
+            }
+
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                HeroButton(
+                    label = when {
+                        running -> "Resume"
+                        installed -> "Start"
+                        else -> "Set up"
+                    },
+                    primary = true,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    if (installed) openMain()
+                    else startActivity(Intent(this@PortalHubActivity, SetupActivity::class.java))
+                }
+                HeroButton(
+                    label = "App Store",
+                    primary = false,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    startActivity(Intent(this@PortalHubActivity, IpaStoreActivity::class.java))
+                }
+                if (running) {
+                    HeroButton(
+                        label = "Restart",
+                        primary = false,
+                    ) {
+                        restartGuest()
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun HeroButton(
+        label: String,
+        primary: Boolean,
+        modifier: Modifier = Modifier,
+        onClick: () -> Unit,
+    ) {
+        val bg = if (primary) Color.White else Color.White.copy(alpha = 0.18f)
+        val fg = if (primary) Color(0xFF0A4EB8) else Color.White
+        Box(
+            modifier.height(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(bg)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(label, style = Type.button, color = fg, maxLines = 1)
+        }
+    }
+
+    @Composable
+    private fun SearchField(value: String, onChange: (String) -> Unit) {
+        val palette = LocalPalette.current
+        Row(
+            Modifier.fillMaxWidth()
+                .height(46.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(palette.card)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Sign(Signs.Eye, 18.dp, palette.secondary)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) {
+                    Text("Search settings, devices, performance…", style = Type.subhead, color = palette.secondary)
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onChange,
+                    singleLine = true,
+                    textStyle = TextStyle(color = palette.ink, fontSize = 15.sp),
+                    cursorBrush = SolidColor(palette.tint),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (value.isNotEmpty()) {
+                Text(
+                    "Clear",
+                    style = Type.footnote,
+                    color = palette.tint,
+                    modifier = Modifier.clickable { onChange("") }.padding(4.dp),
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun OsVersionTabs(selected: Int, onPick: (Int) -> Unit) {
+        val palette = LocalPalette.current
+        val tabs = listOf("iOS 27 (Native)", "iOS 18.7.2 (Androi)")
+        Row(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(palette.fill)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            tabs.forEachIndexed { idx, title ->
+                val active = selected == idx
+                Box(
+                    Modifier.weight(1f)
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (active) palette.card else Color.Transparent)
+                        .clickable { onPick(idx) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        title,
+                        style = Type.subhead.copy(fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal),
+                        color = if (active) palette.ink else palette.secondary,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun NativeDevicesSection(active: Device) {
+        val overlay = LocalOverlay.current
+        val items = Device.listed().map { d ->
+            val installed = d.installed(this)
+            val isCurrent = d == active
+            val status = when {
+                isCurrent && installed -> "Active · ${d.build}"
+                installed -> "Installed · ${d.build}"
+                else -> "${formatBytes(d.downloadTotal())} download · ${d.build}"
+            }
+            RowItem(
+                title = "${d.kind} (${d.system} ${d.version})",
+                detail = status,
+                icon = Tile(deviceSign(d), deviceColor(d)),
+                selected = isCurrent,
+                mark = if (isCurrent) Mark.OK else Mark.NEXT,
+                onClick = {
+                    if (isCurrent) {
+                        if (installed) openMain()
+                        else startActivity(Intent(this, SetupActivity::class.java))
+                    } else if (DownloadService.running() || Installer.busy()) {
+                        overlay.alert(
+                            "Busy",
+                            getString(R.string.settings_device_busy),
+                            AlertButton(getString(android.R.string.ok)),
+                        )
+                    } else {
+                        overlay.alert(
+                            if (installed) "Switch to ${d.name}?" else "Set up ${d.name}?",
+                            if (installed) "${d.system} ${d.version} is already installed. PortalOS will switch to it on the next launch."
+                            else "${d.system} ${d.version} (${d.build}) needs about ${formatBytes(d.downloadTotal())} downloaded directly from Apple's servers.",
+                            AlertButton(getString(android.R.string.cancel)),
+                            AlertButton(if (installed) "Switch" else "Set up") {
+                                Device.select(applicationContext, d)
+                                changed()
+                                val intent = if (installed) {
+                                    Intent(this, MainActivity::class.java)
+                                } else {
+                                    Intent(this, SetupActivity::class.java).putExtra(SetupActivity.FIRMWARE_STEP, true)
+                                }
+                                startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                                finish()
+                            },
+                        )
+                    }
+                },
+            )
+        }
+        SectionCard(
+            Section(
+                header = "iOS 27 Systems (Native Engine)",
+                footer = "Every system runs natively on arm64 using official Apple IPSW firmware prepared on-device. Each device keeps its own apps, data, and settings.",
+                items = items,
+            ),
+        )
+    }
+
+    @Composable
+    private fun Ios18AndroiSection() {
+        val sha256 = "5c0d2aed5451fa1871a1b2822eeedcbc323a082d616b8453dfebb99edf5caecb"
+        SectionCard(
+            Section(
+                header = "iOS 18.7.2 · iPhone XR (22H124)",
+                footer = "PortalOS's native C++ kernel only carries iOS 27.2.1/27.3 shared-cache patches and Metal bundles, so iOS 18.7.2 cannot boot inside this engine. To run iOS 18.7.2 right now (8.68 GB, great for 4–6 GB RAM phones), install the separate Androi app (Rust androk engine) side by side.",
+                items = listOf(
+                    NoteItem(
+                        "Source: Apple iPhone XR IPSW (iPhone11,8_18.7.2_22H124_Restore.ipsw · 8.68 GB). Requires the separate Androi Rust engine (androk).",
+                        icon = Tile(Signs.Phone, Hue.Indigo),
+                        mark = Mark.WARNING,
+                    ),
+                    RowItem(
+                        title = "Open Androi v0.4.1 Releases",
+                        detail = "github.com/RanPray/Androi (GPL-3.0, installs separately)",
+                        icon = Tile(Signs.Download, Hue.Blue),
+                        mark = Mark.NEXT,
+                        action = true,
+                        onClick = { openUrl("https://github.com/RanPray/Androi/releases/latest") },
+                    ),
+                    RowItem(
+                        title = "Copy iOS 18.7.2 IPSW SHA-256",
+                        detail = "${sha256.take(18)}…${sha256.takeLast(12)}",
+                        icon = Tile(Signs.Copy, Hue.Slate),
+                        action = true,
+                        onClick = {
+                            val cm = getSystemService(ClipboardManager::class.java)
+                            cm?.setPrimaryClip(ClipData.newPlainText("iOS 18.7.2 SHA-256", sha256))
+                            Toast.makeText(this, "SHA-256 copied", Toast.LENGTH_SHORT).show()
+                        },
+                    ),
+                ),
+            ),
+        )
+        SectionCard(
+            Section(
+                header = "Other Devices on iOS 18 Era",
+                footer = "Neither PortalOS's engine nor Androi ships iOS 18-era builds for these devices yet. Use the iOS 27 tab above for real bootable iPad, MacBook, Watch, TV, HomeView, and Vision Pro.",
+                items = listOf(
+                    RowItem("iPad (iPadOS 18)", "Not ported yet (Androi plans iPadOS for 0.5)", Tile(Signs.Tablet, Hue.Grey)),
+                    RowItem("MacBook (macOS 15)", "Not ported yet — use macOS 27.2.1 tab", Tile(Signs.Laptop, Hue.Grey)),
+                    RowItem("Apple Watch (watchOS 11)", "Not ported yet — use watchOS 27.2 tab", Tile(Signs.Watch, Hue.Grey)),
+                    RowItem("Apple TV / HomeView / Vision", "Not ported yet — use 27.x tab", Tile(Signs.Tv, Hue.Grey)),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun SmoothnessSection(
+        current: Gpu.SmoothnessPreset?,
+        gpuSummary: String,
+        running: Boolean,
+    ) {
+        val palette = LocalPalette.current
+        SectionCard(
+            Section(
+                header = "Performance & Smoothness",
+                footer = gpuSummary + if (running) "\nRestart iOS to apply refresh-rate changes." else "",
+                items = listOf(
+                    com.custom.myoslauncher.ui.CustomItem("Smoothness Presets") {
+                        Column(
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Gpu.SmoothnessPreset.values().forEach { p ->
+                                val active = current == p
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(if (active) Palette.Action.copy(alpha = 0.12f) else palette.fill.copy(alpha = 0.55f))
+                                        .border(
+                                            if (active) 1.5.dp else 0.dp,
+                                            if (active) Palette.Action else Color.Transparent,
+                                            RoundedCornerShape(16.dp),
+                                        )
+                                        .clickable {
+                                            p.apply(this@PortalHubActivity)
+                                            changed()
+                                            Toast.makeText(
+                                                this@PortalHubActivity,
+                                                if (running) "${p.label} saved — restart iOS to apply" else "${p.label} applied",
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            p.label,
+                                            style = Type.callout.copy(fontWeight = FontWeight.SemiBold),
+                                            color = if (active) palette.tint else palette.ink,
+                                        )
+                                        Text(p.detail, style = Type.footnote, color = palette.secondary)
+                                    }
+                                    if (active) {
+                                        Sign(Signs.Check, 20.dp, palette.tint)
+                                    }
+                                }
+                            }
+                        }
+                    },
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun settingsSections(active: Device, q: String): List<Section> {
+        val overlay = LocalOverlay.current
+        val aksFile = File(Kernel.home(this), "aks.passcode")
+
+        val all = listOf(
+            Section(
+                header = "Device & Firmware",
+                items = buildList {
+                    add(RowItem(
+                        getString(R.string.settings_device),
+                        "${active.name} · ${active.system} ${active.version}",
+                        Tile(Signs.Processor, Hue.Blue),
+                        mark = Mark.NEXT,
+                        onClick = { openSettingsPage("DEVICE") },
+                    ))
+                    add(RowItem(
+                        "Remove iOS / Free Storage",
+                        "Delete an installed system, its apps, and data",
+                        Tile(Signs.Trash, Hue.Red),
+                        danger = true,
+                        mark = Mark.NEXT,
+                        onClick = { confirmRemovePicker(overlay) },
+                    ))
+                    if (aksFile.exists()) {
+                        add(RowItem(
+                            "Reset iOS Software Passcode",
+                            "Clears stored PIN back to unlocked on next boot",
+                            Tile(Signs.Shield, Hue.Orange),
+                            action = true,
+                            onClick = {
+                                overlay.alert(
+                                    "Reset iOS Software Passcode?",
+                                    "This deletes aks.passcode outside the iOS Data volume so iOS boots unlocked without a passcode.",
+                                    AlertButton(getString(android.R.string.cancel)),
+                                    AlertButton("Reset", danger = true) {
+                                        aksFile.delete()
+                                        changed()
+                                        Toast.makeText(this@PortalHubActivity, "Passcode cleared", Toast.LENGTH_SHORT).show()
+                                    },
+                                )
+                            },
+                        ))
+                    }
+                },
+            ),
+            Section(
+                header = "Display & Controls",
+                items = buildList {
+                    add(RowItem(
+                        getString(R.string.settings_cat_display),
+                        "Theme, scale, refresh rate, Turnip mode, lock overlay",
+                        Tile(Signs.Graphics, Hue.Purple),
+                        mark = Mark.NEXT,
+                        onClick = { startActivity(Intent(this@PortalHubActivity, DisplayActivity::class.java)) },
+                    ))
+                    if (active.ios() || active == Device.MAC) {
+                        add(RowItem(
+                            getString(R.string.settings_cat_controls),
+                            "Screen pinning, gestures, keyboard & trackpad",
+                            Tile(Signs.Hand, Hue.Indigo),
+                            mark = Mark.NEXT,
+                            onClick = { openSettingsPage("CONTROLS") },
+                        ))
+                    }
+                    if (active == Device.MAC) {
+                        add(RowItem(
+                            "Mac Desktop & External Display",
+                            "Resolution cap & external monitor output",
+                            Tile(Signs.Computer, Hue.Slate),
+                            mark = Mark.NEXT,
+                            onClick = { openSettingsPage("MAC_DESKTOP") },
+                        ))
+                    }
+                },
+            ),
+            Section(
+                header = "Apps & Hardware",
+                items = buildList {
+                    add(RowItem(
+                        "PortalOS App Store",
+                        "Browse & install verified open-source IPAs & AltStore feeds",
+                        Tile(Signs.Download, Hue.Green),
+                        mark = Mark.NEXT,
+                        onClick = { startActivity(Intent(this@PortalHubActivity, IpaStoreActivity::class.java)) },
+                    ))
+                    if (active.supportsIpa() || active == Device.MAC) {
+                        add(RowItem(
+                            getString(R.string.settings_cat_apps),
+                            "Packages, sideloading, tweaks & safe mode",
+                            Tile(Signs.Processes, Hue.Teal),
+                            mark = Mark.NEXT,
+                            onClick = { openSettingsPage("APPS") },
+                        ))
+                    }
+                    add(RowItem(
+                        getString(R.string.settings_cat_hardware),
+                        "Camera, microphone, cellular, location & Bluetooth",
+                        Tile(Signs.Plug, Hue.Orange),
+                        mark = Mark.NEXT,
+                        onClick = { openSettingsPage("HARDWARE") },
+                    ))
+                },
+            ),
+            Section(
+                header = "System & Support",
+                items = listOf(
+                    RowItem(
+                        getString(R.string.settings_language),
+                        "Choose PortalOS app language",
+                        Tile(Signs.Keyboard, Hue.Blue),
+                        mark = Mark.NEXT,
+                        onClick = { openSettingsPage("LANGUAGE") },
+                    ),
+                    RowItem(
+                        getString(R.string.settings_cat_support),
+                        "Share logs ZIP, diagnostics & safe mode",
+                        Tile(Signs.File, Hue.Grey),
+                        mark = Mark.NEXT,
+                        onClick = { openSettingsPage("SUPPORT") },
+                    ),
+                    RowItem(
+                        getString(R.string.settings_cat_about),
+                        "Version ${UpdateCheck.currentVersion(this)} · Updates · Licenses",
+                        Tile(Signs.Shield, Hue.Slate),
+                        mark = Mark.NEXT,
+                        onClick = { openSettingsPage("ABOUT") },
+                    ),
+                ),
+            ),
+        )
+
+        if (q.isEmpty()) return all
+        return all.mapNotNull { section ->
+            val filtered = section.items.filter { item ->
+                val detail = (item as? RowItem)?.detail?.toString().orEmpty()
+                item.title.lowercase(Locale.ROOT).contains(q) ||
+                    detail.lowercase(Locale.ROOT).contains(q)
+            }
+            if (filtered.isEmpty()) null else Section(filtered, header = section.header)
+        }
+    }
+
+    private fun confirmRemovePicker(overlay: com.custom.myoslauncher.ui.Overlay) {
+        if (deleting) return
+        if (DownloadService.running() || Installer.busy()) {
+            overlay.alert("Busy", getString(R.string.settings_device_busy), AlertButton(getString(android.R.string.ok)))
+            return
+        }
+        val installed = Device.listed().filter { it.installed(this) }
+        if (installed.isEmpty()) {
+            Toast.makeText(this, "No installed systems to remove", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val target = installed.firstOrNull { it == Device.current(this) } ?: installed.first()
+        overlay.alert(
+            "Remove ${target.system} (${target.name})?",
+            "This permanently deletes the installed ${target.system} system, apps, and user data to free storage.",
+            AlertButton(getString(android.R.string.cancel)),
+            AlertButton("Delete", danger = true) {
+                deleting = true
+                val app = applicationContext
+                val wasCurrent = target == Device.current(app)
+                thread(name = "remove-system") {
+                    val ok = try {
+                        Installer.between { Kernel.deleteSystem(app, target) }
+                    } catch (e: Exception) {
+                        false
+                    }
+                    runOnUiThread {
+                        deleting = false
+                        Toast.makeText(
+                            this,
+                            if (ok) "${target.system} removed" else "Could not remove all files",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                        if (wasCurrent && !target.installed(app)) {
+                            startActivity(
+                                Intent(app, SetupActivity::class.java)
+                                    .putExtra(SetupActivity.FIRMWARE_STEP, true)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                            )
+                            finish()
+                        } else {
+                            changed()
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    private fun openMain() {
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        finish()
+    }
+
+    private fun openSettingsPage(page: String) {
+        startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, page))
+    }
+
+    private fun restartGuest() {
+        val app = applicationContext
+        thread(name = "hub-restart") {
+            Kernel.restart(app)
+            runOnUiThread {
+                startActivity(
+                    Intent(app, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                )
+                finish()
+            }
+        }
+    }
+
+    private fun openUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            Toast.makeText(this, url, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun deviceSign(d: Device) = when (d) {
+        Device.PHONE -> Signs.Phone
+        Device.PAD -> Signs.Tablet
+        Device.MAC -> Signs.Laptop
+        Device.WATCH -> Signs.Watch
+        Device.TV -> Signs.Tv
+        Device.HOMEVIEW -> Signs.Square
+        Device.VISION -> Signs.Goggles
+    }
+
+    private fun deviceColor(d: Device) = when (d) {
+        Device.PHONE -> Hue.Blue
+        Device.PAD -> Hue.Indigo
+        Device.MAC -> Hue.Slate
+        Device.WATCH -> Hue.Orange
+        Device.TV -> Hue.Purple
+        Device.HOMEVIEW -> Hue.Teal
+        Device.VISION -> Hue.Green
+    }
+
+    private fun formatBytes(n: Long): String = when {
+        n >= 1_000_000_000L -> String.format(Locale.ROOT, "%.1f GB", n / 1e9)
+        n >= 1_000_000L -> String.format(Locale.ROOT, "%.0f MB", n / 1e6)
+        else -> String.format(Locale.ROOT, "%.0f KB", n / 1e3)
+    }
+}

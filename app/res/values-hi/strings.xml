@@ -164,7 +164,7 @@
     <string name="helper_install_pad">iPad पर साझा की गई IPA और TIPA फ़ाइलों को खोलने के लिए PortalOS Assistant इंस्टॉल करें?</string>
     <string name="helper_remove_pad">PortalOS Assistant और इसके iPad शेयर एक्सटेंशन को अनइंस्टॉल करें?</string>
     <string name="helper_unavailable">इस बिल्ड में PortalOS Assistant शामिल नहीं है।</string>
-    <string name="helper_install_confirm">iOS में iDroid Assistant इंस्टॉल करें? यह iDroid Clip की जगह लेता है।</string>
+    <string name="helper_install_confirm">iOS में PortalOS Assistant इंस्टॉल करें? यह PortalOS Clip की जगह लेता है।</string>
     <string name="helper_remove_confirm">PortalOS Assistant अनइंस्टॉल करें? यह क्लिपबोर्ड ट्रांसफ़र और iOS शेयर एक्सटेंशन को हटा देता है।</string>
     <string name="helper_install">इंस्टॉल करें</string>
     <string name="helper_update">असिस्टेंट अपडेट करें</string>
@@ -345,8 +345,8 @@
     <string name="about_source">स्रोत कोड</string>
     <string name="about_releases">सभी रिलीज़</string>
     <string name="about_firmware">iOS फ़र्मवेयर Apple का सॉफ़्टवेयर है, जिसे Apple के सर्वर से डाउनलोड किया जाता है और Apple के लाइसेंस के तहत उपयोग किया जाता है; PortalOS में इसका कुछ भी शामिल नहीं है। PortalOS Apple या Google से संबद्ध नहीं है।</string>
-    <string name="about_trademark">iDroid नाम और इसकी तस्वीर इस प्रोजेक्ट की हैं: कोड का लाइसेंस उन पर कोई अधिकार नहीं देता (स्रोत में TRADEMARKS.md)।</string>
-    <string name="licenses_body">iDroid मुफ़्त सॉफ़्टवेयर है: आप इसे GNU General Public License, संस्करण 3 या (आपके विकल्प पर) किसी भी बाद के संस्करण के तहत साझा और बदल सकते हैं। यह बिना किसी वारंटी के आता है।</string>
+    <string name="about_trademark">PortalOS is open-source software released under GPL-3.0. All trademarks belong to their respective owners.</string>
+    <string name="licenses_body">PortalOS is free software distributed under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">भागों की सूचनाएं</string>
     <string name="licenses_components">अन्य स्रोतों के भाग</string>

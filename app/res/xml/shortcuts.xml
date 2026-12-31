@@ -10,6 +10,17 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.custom.myoslauncher"
-            android:targetClass="com.custom.myoslauncher.SettingsActivity" />
+            android:targetClass="com.custom.myoslauncher.PortalHubActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="appstore"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_settings"
+        android:shortcutShortLabel="@string/ipa_store_title"
+        android:shortcutLongLabel="@string/ipa_store_title">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.custom.myoslauncher"
+            android:targetClass="com.custom.myoslauncher.IpaStoreActivity" />
     </shortcut>
 </shortcuts>
