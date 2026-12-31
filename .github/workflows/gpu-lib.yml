@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Builds patched libreims_vgpu.so, reims-vgpu-compile, and gpu-host from source
+# on Ubuntu Linux (using gpu/sources.lock + gpu/patches/{reims-vgpu,metal2vulkan})
+# without waiting for a macOS runner. Download the artifact locally and place
+# it under build/gpu/ so scripts/build-apk.sh packs the patched binaries using
+# the existing local signing key.
+name: GPU Host Library
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'gpu/patches/metal2vulkan/**'
+      - 'gpu/patches/reims-vgpu/**'
+      - 'gpu/sources.lock'
+      - 'gpu/host/gpu-host.cpp'
+      - '.github/workflows/gpu-lib.yml'
+
+permissions:
+  contents: read
+
+env:
+  NDK_VERSION: 29.0.14206865
+
+jobs:
+  build-gpu-lib:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Android NDK
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          NDK="$ANDROID_HOME/ndk/$NDK_VERSION"
+          [ -d "$NDK" ] || yes | "$SDKMANAGER" "ndk;$NDK_VERSION" >/dev/null
+          test -d "$NDK"
+          echo "ANDROID_NDK=$NDK" >> "$GITHUB_ENV"
+
+      - uses: actions/cache/restore@v4
+        id: gpu-cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            work/src/reims-vgpu
+            work/src/metal2vulkan
+          key: gpu-lib-${{ hashFiles('gpu/sources.lock', 'gpu/patches/reims-vgpu/**', 'gpu/patches/metal2vulkan/**') }}
+          restore-keys: gpu-lib-
+
+      - name: Fetch and patch GPU sources
+        run: |
+          if ! scripts/gpu-sources.sh reims-vgpu metal2vulkan; then
+            find work/src/reims-vgpu work/src/metal2vulkan -mindepth 1 -maxdepth 1 ! -name target -exec rm -rf {} + 2>/dev/null || true
+            scripts/gpu-sources.sh reims-vgpu metal2vulkan
+          fi
+          cd work/src/reims-vgpu
+          rustup toolchain install
+          rustup target add aarch64-linux-android
+
+      - name: Verify HeapTexturePlace patch applied
+        run: |
+          grep -q "heap_place_in_bounds" work/src/metal2vulkan/crates/metal2vulkan-runtime/src/texture.rs
+          grep -q "RUNTIME_VERSION: u32 = 2751" work/src/metal2vulkan/crates/metal2vulkan/src/cache/mod.rs
+
+      - name: Build libreims_vgpu.so, reims-vgpu-compile, and gpu-host
+        run: |
+          scripts/build-gpu.sh lib host
+          STRIP=$(echo "$ANDROID_NDK"/toolchains/llvm/prebuilt/*/bin/llvm-strip)
+          "$STRIP" --strip-debug build/gpu/host/lib/libreims_vgpu.so build/gpu/host/bin/reims-vgpu-compile build/gpu/host/bin/gpu-host
+          ls -lh build/gpu/host/bin/ build/gpu/host/lib/
+
+      - uses: actions/cache/save@v4
+        if: steps.gpu-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            work/src/reims-vgpu
+            work/src/metal2vulkan
+          key: ${{ steps.gpu-cache.outputs.cache-primary-key }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portalos-gpu-host-patched
+          path: |
+            build/gpu/host/bin/gpu-host
+            build/gpu/host/bin/reims-vgpu-compile
+            build/gpu/host/lib/libreims_vgpu.so
+            build/gpu/host/LICENSES.txt
+          retention-days: 7
+          if-no-files-found: error

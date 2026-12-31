@@ -1,0 +1,201 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PortalOS <portalos@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 05:56:24 -0800
+Subject: [PATCH] Runtime: back off-alignment heap textures with standalone
+ images
+
+When the guest places an in-bounds heap texture on a finer grid than
+Vulkan's required image alignment (e.g. offset 2304 = 9*256 against
+align 4096 in SM-A366E System-driver logs for BGRA8Unorm 28x18 Private
+textures), metal2vulkan refused it with Refused(HeapTexturePlace),
+cascading into thousands of refused-object-named and
+command-buffers-failed-invalid-resource errors per minute and causing
+battery icon, Liquid Glass, and AssistiveTouch flicker.
+
+Use Source::HeapOwn(block, heap) for in-bounds off-alignment placements
+so they get an aligned standalone VkImage while holding the heap's block
+and heap hazard ID, without aliasing heap bytes. Keep refusing genuinely
+out-of-bounds placements. Also switch Stencil8 and Shared HeapOwn checks
+to bounds-only since they do not bind into the heap memory.
+
+Bump RUNTIME_VERSION to 2751.
+
+Signed-off-by: PortalOS <portalos@users.noreply.github.com>
+---
+ crates/metal2vulkan-runtime/src/tests/heap.rs | 20 ++++---
+ .../src/tests/sampling.rs                     |  4 +-
+ crates/metal2vulkan-runtime/src/texture.rs    | 60 ++++++++++++++++---
+ crates/metal2vulkan/src/cache/mod.rs          |  2 +-
+ 4 files changed, 68 insertions(+), 18 deletions(-)
+
+diff --git a/crates/metal2vulkan-runtime/src/tests/heap.rs b/crates/metal2vulkan-runtime/src/tests/heap.rs
+index ce4b4a6efdd339a55c52ef5c3d392c764bbeadfc..5c91027fc6a423a72eabfd6d982c844f9d85a789 100644
+--- a/crates/metal2vulkan-runtime/src/tests/heap.rs
++++ b/crates/metal2vulkan-runtime/src/tests/heap.rs
+@@ -113,7 +113,15 @@ mod on_device {
+             let past = (heap.len - fit.size + 1).next_multiple_of(fit.align);
+             refused(heap, past, "past the heap's end");
+             if fit.align > 1 {
+-                refused(heap, fit.align / 2, "off the alignment");
++                let off = (device.new_heap_texture_for_views(&d, heap, fit.align / 2))
++                    .unwrap_or_else(|error| panic!("{name}: off the alignment: {error}"));
++                put(&off, 0, 0, &vec![0x5a; len][..]);
++                let read = texels_of(&textures[0], 0, 0, len);
++                assert!(
++                    read.iter().all(|&byte| byte == 1),
++                    "{name}: off the alignment: standalone image must not alias heap bytes"
++                );
++                drop(off);
+             }
+             let outside = HeapRange {
+                 offset: block.len - MIB,
+@@ -202,13 +210,11 @@ mod on_device {
+             let read = texels_of(&view, 0, 0, len);
+             assert!(read == again, "{name}: the view reads the texture's write");
+ 
+-            // The heap rule's refusal.
++            // Off-alignment placement uses an aligned standalone image.
+             if fit.align > 1 {
+-                match device.new_heap_texture_for_views(&d, heap, fit.align / 2) {
+-                    Err(Error::Refused(Refusal::HeapTexturePlace { .. })) => {}
+-                    Err(error) => panic!("{name}: off the alignment: {error}"),
+-                    Ok(_) => panic!("{name}: off the alignment: made"),
+-                }
++                let off = (device.new_heap_texture_for_views(&d, heap, fit.align / 2))
++                    .unwrap_or_else(|error| panic!("{name}: off the alignment: {error}"));
++                drop(off);
+             }
+             println!(
+                 "heap views: {name}: a texture for views at {offset} in a heap of {} bytes \
+diff --git a/crates/metal2vulkan-runtime/src/tests/sampling.rs b/crates/metal2vulkan-runtime/src/tests/sampling.rs
+index 07fc2b4dff732437eabbf41bcf8ca349e737a024..5e9fc3b70181233c882e8736f2a3fd22f79f9856 100644
+--- a/crates/metal2vulkan-runtime/src/tests/sampling.rs
++++ b/crates/metal2vulkan-runtime/src/tests/sampling.rs
+@@ -634,7 +634,9 @@ mod on_device {
+             let past = (heap.len - source_fit.size + 1).next_multiple_of(source_fit.align);
+             refused(past, "past the heap's end");
+             if source_fit.align > 1 {
+-                refused(source_fit.align / 2, "off the alignment");
++                let off = (device.new_heap_texture_for_views(&source_d, heap, source_fit.align / 2))
++                    .unwrap_or_else(|error| panic!("{name}: off the alignment: {error}"));
++                drop(off);
+             }
+             fill(&source);
+             let written: Vec<f32> = (0..SIDE)
+diff --git a/crates/metal2vulkan-runtime/src/texture.rs b/crates/metal2vulkan-runtime/src/texture.rs
+index 39c181ef801a576f1ae192abacfdf95a26077416..af64f54f7af2204d59ff838145ce41e71be69ce2 100644
+--- a/crates/metal2vulkan-runtime/src/texture.rs
++++ b/crates/metal2vulkan-runtime/src/texture.rs
+@@ -3438,7 +3438,9 @@ impl Device {
+         }
+         if descriptor.pixel_format == PixelFormat::Stencil8 {
+             let fit = self.heap_texture_size_and_align(descriptor)?;
+-            heap_place(heap, offset, fit, block.memory.base(), block.memory.len)?;
++            if !heap_place_in_bounds(heap, offset, fit, block.memory.len) {
++                return Err(heap_place_refusal(heap, offset, fit));
++            }
+             return Ok(Source::HeapOwn(block, heap));
+         }
+         let core = self.core();
+@@ -3450,18 +3452,23 @@ impl Device {
+         // export info (which forbids binding a non-external image directly:
+         // VUID-vkBindImageMemory-memory-02728). An imported allocation keeps
+         // its own binding rules below.
++        let mut queried: Option<(vk::MemoryRequirements, bool)> = None;
+         if block.memory.class == MemoryClass::Shared
+             && (!core.unified_memory()
+                 || block.memory.is_exported_dmabuf()
+                 || (block.memory.own.is_none() && shared != core.memory_type(private)))
+         {
+             let (requirements, dedicated) = self.heap_image_requirements(descriptor)?;
++            queried = Some((requirements, dedicated));
+             if !core.unified_memory()
+                 || block.memory.is_exported_dmabuf()
+                 || requirements.memory_type_bits & (1 << shared) == 0
+             {
+                 let fit = heap_fit(core, descriptor, private, &requirements, dedicated)?;
+-                heap_place(heap, offset, fit, block.memory.base(), block.memory.len)?;
++                // An image of its own takes none of the heap's bytes, so only bounds apply.
++                if !heap_place_in_bounds(heap, offset, fit, block.memory.len) {
++                    return Err(heap_place_refusal(heap, offset, fit));
++                }
+                 return Ok(Source::HeapOwn(block, heap));
+             }
+         }
+@@ -3470,7 +3477,25 @@ impl Device {
+                 pixel_format: descriptor.pixel_format,
+             }));
+         }
+-        Ok(Source::Heap(block, heap, offset))
++        // The guest can place tiny heap textures on a finer grid than Vulkan's image alignment
++        // (e.g. offset 2304 = 9*256 against align 4096 in SM-A366E System-driver logs, cascading
++        // into thousands of command-buffers-failed-invalid-resource). When an in-bounds placement
++        // fails Vulkan alignment, back it with an aligned standalone image holding the heap's
++        // block instead of refusing every draw that references it.
++        let (requirements, dedicated) = match queried {
++            Some(asked) => asked,
++            None => self.heap_image_requirements(descriptor)?,
++        };
++        let fit = heap_fit(core, descriptor, block.memory.class, &requirements, dedicated)?;
++        let (base, block_len) = (block.memory.base(), block.memory.len);
++        match heap_place(heap, offset, fit, base, block_len) {
++            Ok(_) => Ok(Source::Heap(block, heap, offset)),
++            Err(error) if heap_place_in_bounds(heap, offset, fit, block_len) => {
++                let _ = error;
++                Ok(Source::HeapOwn(block, heap))
++            }
++            Err(error) => Err(error),
++        }
+     }
+ 
+     /// A descriptor's checks, as Metal makes them, and what its texture is made of: the shape,
+@@ -8374,13 +8399,30 @@ fn heap_place(
+         {
+             Ok(at)
+         }
+-        _ => Err(Error::Refused(Refusal::HeapTexturePlace {
+-            offset,
+-            size: fit.size,
+-            align: fit.align,
+-            heap_len: heap.len,
+-        })),
++        _ => Err(heap_place_refusal(heap, offset, fit)),
++    }
++}
++
++/// Refusal for a heap texture placement that leaves its heap or block, or is misaligned.
++fn heap_place_refusal(heap: HeapRange, offset: u64, fit: SizeAndAlign) -> Error {
++    Error::Refused(Refusal::HeapTexturePlace {
++        offset,
++        size: fit.size,
++        align: fit.align,
++        heap_len: heap.len,
++    })
++}
++
++/// Whether a heap texture's range lies inside its heap and inside the heap's block, whatever its
++/// alignment.
++fn heap_place_in_bounds(heap: HeapRange, offset: u64, fit: SizeAndAlign, block_len: u64) -> bool {
++    let Some(heap_end) = heap.offset.checked_add(heap.len) else {
++        return false;
++    };
++    if heap_end > block_len {
++        return false;
+     }
++    offset.checked_add(fit.size).is_some_and(|end| end <= heap.len)
+ }
+ 
+ /// What [`make`] has made so far.
+diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
+index 4ff0a2423aec66403fd9785687c9e6e036486387..6e3b07bec057f717780ca818a8b312907115cda9 100644
+--- a/crates/metal2vulkan/src/cache/mod.rs
++++ b/crates/metal2vulkan/src/cache/mod.rs
+@@ -90,7 +90,7 @@ pub const ARTIFACT_FORMAT_VERSION: u32 = 669;
+ /// changes no behaviour, and then updates that hash alone with the commit saying why, or changes
+ /// behaviour and also bumps this version. The commit that bumps it says what changed; this comment
+ /// keeps no history.
+-pub const RUNTIME_VERSION: u32 = 2750;
++pub const RUNTIME_VERSION: u32 = 2751;
+ 
+ /// Writes a digest as lowercase hex.
+ pub(crate) fn write_hex(f: &mut fmt::Formatter<'_>, name: &str, hash: &Hash256) -> fmt::Result {
