@@ -38,8 +38,9 @@ final class Gpu {
         return (probe ? "@com.custom.myoslauncher.gpu-probe." : "@com.custom.myoslauncher.gpu.") + UUID.randomUUID();
     }
 
-    /** The Metal bundle: the phone's, the watch's, and macOS's (Contents/MacOS layout). */
+    /** The Metal bundle: the phone's, iOS 18's, the watch's, and macOS's (Contents/MacOS layout). */
     private static final String BUNDLE = "assets/gpu/reims-graphics.bundle/";
+    private static final String IOS18_BUNDLE = "assets/gpu-ios18/reims-graphics.bundle/";
     private static final String WATCH_BUNDLE = "assets/gpu-watch/reims-graphics.bundle/";
     private static final String MAC_BUNDLE = "assets/gpu-mac/reims-graphics.bundle/";
     /** The GPU's host, as the package carries it. */
@@ -198,8 +199,7 @@ final class Gpu {
      * GPU out on purpose.
      */
     static boolean cpuAllowed(Context c, File home) {
-        Device d = Device.current(c);
-        return d == Device.PHONE_18 || (d != Device.VISION && (cpuChosen(c) || new File(home, "no-gpu").exists()));
+        return Device.current(c) != Device.VISION && (cpuChosen(c) || new File(home, "no-gpu").exists());
     }
 
     static final class Launch {
@@ -244,7 +244,7 @@ final class Gpu {
      */
     static Launch start(Context c, File home, PhoneDisplay display, PhoneDisplay lighter,
             boolean autoQuality, boolean enableCamera, Runnable beforeOptions) {
-        if (!supportsHost() || Device.current(c) == Device.PHONE_18) return Launch.NONE;
+        if (!supportsHost()) return Launch.NONE;
         String libs = c.getApplicationInfo().nativeLibraryDir;
         File host = new File(libs, HOST);
         if (!host.exists() || new File(home, "no-gpu").exists()) return Launch.NONE;
@@ -254,7 +254,9 @@ final class Gpu {
             DriverPolicy policy = DriverPolicy.current(c, home);
             Device device = policy.device;
             File bundleDst = new File(home, "root/System/Library/Extensions/reims-graphics.bundle");
-            String bundleAsset = device == Device.WATCH ? WATCH_BUNDLE : device == Device.MAC ? MAC_BUNDLE : BUNDLE;
+            String bundleAsset = device == Device.WATCH ? WATCH_BUNDLE
+                    : device == Device.MAC ? MAC_BUNDLE
+                    : device == Device.PHONE_18 ? IOS18_BUNDLE : BUNDLE;
             if (device.tvos() || device == Device.VISION) {
                 if (!installConvertedBundle(c, device, dir, bundleDst)) return Launch.NONE;
             } else if (!installBundle(c, bundleAsset, bundleDst)) {
@@ -290,6 +292,8 @@ final class Gpu {
                 if (device == Device.MAC) {
                     int[] geom = Device.macPanelGeometry(c);
                     Collections.addAll(cmd, "--mode", geom[0] + "x" + geom[1]);
+                } else if (device == Device.PHONE_18) {
+                    Collections.addAll(cmd, "--mode", "828x1792");
                 } else if (drawn != null) {
                     Collections.addAll(cmd, "--mode", drawn.mode());
                 } else if (device != Device.WATCH) {
@@ -542,7 +546,7 @@ final class Gpu {
                 && drivers.indexOf(Driver.PANVK) < drivers.indexOf(Driver.SYSTEM);
         if (device != Device.WATCH) {
             for (Driver driver : drivers) {
-                if (driver == Driver.SYSTEM && (device == Device.PHONE || device == Device.PAD || device == Device.VISION))
+                if (driver == Driver.SYSTEM && (device.ios() || device == Device.VISION))
                     order.add(new Attempt(Driver.SYSTEM, true, false, appsOnly ? Probe.APPS : Probe.YES));
                 else if (driver == Driver.PANVK && panvkBeforeSystem)
                     order.add(new Attempt(driver, true, false, appsOnly ? Probe.APPS : Probe.EXPERIMENTAL));
@@ -551,7 +555,7 @@ final class Gpu {
         // Try the system driver with the 1.3 adapter for Vulkan 1.1/1.2 devices before
         // settling for lower-tier fallbacks. Start with apps only; the probe log says
         // whether the adapter can bridge ordered attachment access for the compositor.
-        if (shim && device == Device.PHONE)
+        if (shim && device.iphone())
             order.add(new Attempt(Driver.SYSTEM, true, true, Probe.APPS));
         for (Driver driver : drivers) {
             if (device == Device.WATCH)
@@ -559,10 +563,10 @@ final class Gpu {
             else if (driver == Driver.PANVK) {
                 if (!panvkBeforeSystem)
                     order.add(new Attempt(driver, true, false, appsOnly ? Probe.APPS : Probe.EXPERIMENTAL));
-            } else if (device == Device.PHONE && driver != Driver.SYSTEM)
+            } else if (device.iphone() && driver != Driver.SYSTEM)
                 order.add(new Attempt(driver, true, false, Probe.SERVICES));
         }
-        if (shim && device != Device.PHONE)
+        if (shim && !device.iphone())
             order.add(new Attempt(Driver.SYSTEM, true, true, device == Device.MAC ? Probe.YES : Probe.APPS));
         return order;
     }

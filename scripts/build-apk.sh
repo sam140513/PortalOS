@@ -236,6 +236,13 @@ if [ -d build/prebuilt-v0.14.1 ]; then
     cat build/prebuilt-v0.14.1/NOTICES-v0.14.1.txt >> "$O/assets/NOTICES.txt"
   fi
 fi
+# Optional prebuilt iOS 18 Metal bundle (IOS_MIN=18.0, wire-version-3, GPL-2.0-or-later OR LGPL-3.0-or-later).
+if [ -d build/prebuilt-ios18-gpu/reims-graphics.bundle ]; then
+  echo "build-apk.sh: packaging iOS 18 Metal bundle (assets/gpu-ios18)"
+  mkdir -p "$O/assets/gpu-ios18"
+  rm -rf "$O/assets/gpu-ios18/reims-graphics.bundle"
+  cp -R build/prebuilt-ios18-gpu/reims-graphics.bundle "$O/assets/gpu-ios18/"
+fi
 # Tag names and overridden version names can hide the packaging revision.
 # Exclude all tags so even an exact tag gives the full object ID. An unpacked
 # archive inside another checkout must not pick up its parent's revision.

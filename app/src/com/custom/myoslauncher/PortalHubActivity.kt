@@ -528,7 +528,7 @@ class PortalHubActivity : ScreenActivity() {
         SectionCard(
             Section(
                 header = "iOS 18.7.2 · iPhone XR (22H124)",
-                footer = "Runs natively inside PortalOS alongside iOS 27.2.1 in its own isolated folder (files/ios18/). Currently uses the CPU compositor (an iOS 18 Metal GPU bundle requires a macOS/Xcode build). Your iOS 27.2.1 apps and data stay untouched.",
+                footer = "Runs natively inside PortalOS alongside iOS 27.2.1 in its own isolated folder (files/ios18/) with hardware Vulkan/Turnip rendering via the iOS 18 Metal bundle. Your iOS 27.2.1 apps and data stay untouched.",
                 items = listOf(
                     RowItem(
                         title = "${d.kind} (${d.system} ${d.version})",
@@ -556,7 +556,7 @@ class PortalHubActivity : ScreenActivity() {
                         },
                     ),
                     NoteItem(
-                        "CPU renderer mode active (iOS 18 Metal GPU bundle not built yet). Boot & SpringBoard run inside PortalOS.",
+                        "Hardware GPU enabled (Turnip / Vulkan via iOS 18 Metal bundle, wire v3).",
                         icon = Tile(Signs.Processor, Hue.Teal),
                         mark = Mark.OK,
                     ),

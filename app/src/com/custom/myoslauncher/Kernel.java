@@ -1535,7 +1535,11 @@ final class Kernel {
     static synchronized void shutdownAll(Context c) {
         shuttingDown = true;  // watchEnd may already have accepted a restart under bootLock
         synchronized (bootLock) { ++generation; }  // a watcher's end belongs to this boot, not a failure
-        shutdown(c);
+        try {
+            shutdown(c);
+        } finally {
+            shuttingDown = false;  // allow clean relaunch in the same app process (e.g. from PortalHubActivity)
+        }
     }
 
     /**
