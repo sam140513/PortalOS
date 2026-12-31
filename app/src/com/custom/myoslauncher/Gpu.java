@@ -956,21 +956,25 @@ final class Gpu {
                 ? capsAutoRefreshTo60(device, a, Setup.totalMemory(c),
                         defaultDisplayShortSide(c), DeviceTier.isMidLowCpu())
                 : capsAutoRefreshTo60(device, a, Setup.totalMemory(c), 0, false);
-        float allowed = device == Device.VISION ? 60 : allowedRate(c, device, cap60);
         boolean externalTv = device == Device.TV && ExternalDisplay.pickDisplay(c) != null;
-        int limit = device == Device.VISION ? 60 : RefreshMode.current(c, device, externalTv).hz;
+        RefreshMode mode = device == Device.VISION ? RefreshMode.HZ60 : RefreshMode.current(c, device, externalTv);
+        // Explicit 120 Hz choice overrides the automatic mid-tier 60 Hz cap.
+        boolean useCap60 = mode != RefreshMode.HZ120 && cap60;
+        float allowed = device == Device.VISION ? 60 : allowedRate(c, device, useCap60);
+        int limit = device == Device.VISION ? 60 : mode.hz;
         if (limit > 0 && allowed > limit) allowed = limit;
         if (allowed >= 10) Collections.addAll(o, "--refresh", String.valueOf(Math.round(allowed)));
         return o;
     }
 
     /**
-     * The refresh rate Settings gives iOS from the next boot: as fast as the screen allows, or
+     * The refresh rate Settings gives iOS from the next boot: Auto, unlocked 120 Hz, or
      * lowered to 60 or 30 Hz (steadier motion and less battery; the least work for a slow
      * processor). The one source of the guest's --refresh, with allowedRate.
      */
     enum RefreshMode {
         AUTO(R.string.settings_refresh_auto, R.string.settings_refresh_auto_detail, 0),
+        HZ120(R.string.settings_refresh_120, R.string.settings_refresh_120_detail, 120),
         HZ60(R.string.settings_refresh_60, R.string.settings_refresh_60_detail, 60),
         HZ30(R.string.settings_refresh_30, R.string.settings_refresh_30_detail, 30);
 
@@ -1027,8 +1031,8 @@ final class Gpu {
                 2, RefreshMode.HZ60, TurnipMode.SYSMEM, "off"),
         ULTRA_LIGHT_30("Ultra-Light 30 Hz", "2× · 30 Hz locked · Turnip Sysmem · Best battery",
                 2, RefreshMode.HZ30, TurnipMode.SYSMEM, "off"),
-        HIGH_REFRESH_120("High Refresh (120 Hz)", "2× · Auto / 120 Hz · Turnip Sysmem · Dynamic Island On",
-                2, RefreshMode.AUTO, TurnipMode.SYSMEM, "activities");
+        HIGH_REFRESH_120("120 Hz Unlocked", "2× · True 120 Hz (--refresh 120) · Turnip Sysmem · Dynamic Island Off",
+                2, RefreshMode.HZ120, TurnipMode.SYSMEM, "off");
 
         final String label;
         final String detail;
@@ -1053,7 +1057,7 @@ final class Gpu {
                     .getString(Kernel.DYNAMIC_ISLAND, "off");
             if (r == RefreshMode.HZ30) return ULTRA_LIGHT_30;
             if (r == RefreshMode.HZ60 && "off".equals(island)) return SMOOTH_60;
-            if (r == RefreshMode.AUTO && !"always".equals(island)) return HIGH_REFRESH_120;
+            if (r == RefreshMode.HZ120) return HIGH_REFRESH_120;
             return null;
         }
 

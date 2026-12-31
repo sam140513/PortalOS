@@ -346,9 +346,17 @@ object PosterTendiesInstaller {
                 } finally {
                     db.endTransaction()
                 }
+                // Flush WAL changes straight into the main SQLite file so iOS PosterBoard sees them cleanly.
+                try {
+                    db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
+                } catch (_: Exception) { }
             } finally {
                 db.close()
             }
+            // Clear PosterBoard's cached switcher index so iOS loads the newly selected poster on boot.
+            File(storeDir, "PRPosterRoleLockScreen-switcher-index.json").delete()
+            File(storeDir, "$DB_NAME-wal").delete()
+            File(storeDir, "$DB_NAME-shm").delete()
             InstallResult(true, true, "Applied to iOS Lock Screen! Open iOS to see it.")
         } catch (e: Exception) {
             Log.e(TAG, "applyToRoot failed", e)

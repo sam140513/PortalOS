@@ -359,7 +359,9 @@
     <string name="settings_mac_orientation_portrait">Portrait</string>
     <string name="settings_refresh">Refresh rate</string>
     <string name="settings_refresh_auto">Auto</string>
-    <string name="settings_refresh_auto_detail">Draws as fast as this screen refreshes</string>
+    <string name="settings_refresh_auto_detail">Adapts to device tier (caps mid-tier phones to 60 Hz)</string>
+    <string name="settings_refresh_120">120 Hz (Unlocked)</string>
+    <string name="settings_refresh_120_detail">Overrides the 60 Hz cap for smoother high-refresh bursts</string>
     <string name="settings_refresh_60">60 Hz</string>
     <string name="settings_refresh_60_detail">Steadier motion and less battery use</string>
     <string name="settings_refresh_30">30 Hz (low-end devices)</string>
