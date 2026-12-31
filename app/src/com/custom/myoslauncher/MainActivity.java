@@ -1280,7 +1280,7 @@ public class MainActivity extends Activity {
                 .getBoolean(RESUME_MENU_PREF, true);
     }
 
-    /** Androi-style glass pause menu shown when reopening PortalOS while iOS is running. */
+    /** Glass pause menu shown when reopening PortalOS while iOS is running. */
     private void showAndroiResumeMenu() {
         if (resumeDialog != null && resumeDialog.isShowing()) return;
         if (isFinishing() || isDestroyed() || isInPictureInPictureMode()) return;

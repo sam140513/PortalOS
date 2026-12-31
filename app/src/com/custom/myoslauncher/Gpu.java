@@ -1019,8 +1019,7 @@ final class Gpu {
     }
 
     /**
-     * One-tap performance presets inspired by Androi's "Make it smoother" guide and tuned from
-     * live SM6475 / Adreno 710 frame-pacing logs.
+     * One-tap performance presets tuned from live SM6475 / Adreno 710 frame-pacing logs.
      */
     enum SmoothnessPreset {
         SMOOTH_60("Smooth 60 Hz", "2× · 60 Hz locked · Turnip Sysmem · Dynamic Island Off",

@@ -68,10 +68,11 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 /**
- * PortalOS revamped Compose hub & settings screen inspired by Androi's clean card layout:
- * - Hero card with PortalOS orbital emblem, live GPU/Vulkan status badge, Start/Resume,
- *   App Store, Restart, and Stop buttons
- * - Dual-version switcher (iOS 27 across all 7 native ikernel devices + honest iOS 18.7.2 card)
+ * PortalOS revamped Compose hub & settings screen:
+ * - Hero card with live wallpaper backdrop, PortalOS orbital emblem, live GPU/Vulkan status badge,
+ *   Start/Resume, App Store, Wallpapers, Restart, and Stop buttons
+ * - Side-by-side multi-OS switcher (all 7 native ikernel devices installed independently)
+ * - Honest iOS 18.7.2 compatibility tab
  * - 1-tap Smoothness presets tuned from live SM6475 / Adreno 710 logs
  * - Inline Quick Controls (lock on exit, resume menu, screen pin, Dynamic Island)
  * - Organized settings cards, live search, Remove iOS, and Reset iOS Software Passcode
@@ -102,6 +103,7 @@ class PortalHubActivity : ScreenActivity() {
         val preset = remember(revision) { Gpu.SmoothnessPreset.current(c) }
         val gpuSummary = remember(revision) { Gpu.socTuningSummary(c) }
         val gpuBadge = remember(revision) { liveGpuBadge(active) }
+        val wallpaper = remember(revision) { LiveWallpaper.current(c) }
         var running by remember { mutableStateOf(false) }
         var waiting by remember { mutableIntStateOf(0) }
         LaunchedEffect(revision) {
@@ -141,16 +143,17 @@ class PortalHubActivity : ScreenActivity() {
 
         Page("PortalOS", getString(R.string.back), ::finish, bar) {
             val overlay = LocalOverlay.current
-            HeroCard(active, installed, running, freeBytes, gpuBadge, overlay)
+            HeroCard(active, installed, running, freeBytes, gpuBadge, wallpaper, overlay)
             SearchField(query) { query = it }
 
             val q = query.trim().lowercase(Locale.ROOT)
             if (q.isEmpty()) {
+                WallpaperCard(wallpaper)
                 OsVersionTabs(selectedOsTab) { selectedOsTab = it }
                 if (selectedOsTab == 0) {
                     NativeDevicesSection(active, overlay)
                 } else {
-                    Ios18AndroiSection()
+                    Ios18StatusSection()
                 }
                 SmoothnessSection(preset, gpuSummary, running)
                 QuickControlsSection(active)
@@ -181,6 +184,7 @@ class PortalHubActivity : ScreenActivity() {
         running: Boolean,
         freeBytes: Long,
         gpuBadge: String,
+        wallpaper: LiveWallpaper,
         overlay: Overlay,
     ) {
         val statusText = when {
@@ -196,14 +200,19 @@ class PortalHubActivity : ScreenActivity() {
         val gradient = Brush.linearGradient(
             listOf(Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF0E7490)),
         )
-        Column(
+        Box(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(28.dp))
                 .background(gradient)
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(28.dp)),
         ) {
+            if (wallpaper != LiveWallpaper.NONE) {
+                LiveWallpaperSurface(wallpaper, Modifier.matchParentSize(), dimAlpha = 0.44f)
+            }
+            Column(
+                Modifier.fillMaxWidth().padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -321,6 +330,38 @@ class PortalHubActivity : ScreenActivity() {
                     }
                 }
             }
+            }
+        }
+    }
+
+    @Composable
+    private fun WallpaperCard(current: LiveWallpaper) {
+        val palette = LocalPalette.current
+        Row(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(palette.card)
+                .clickable { startActivity(Intent(this@PortalHubActivity, WallpapersActivity::class.java)) }
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                Modifier.size(width = 52.dp, height = 70.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF090D16)),
+            ) {
+                LiveWallpaperSurface(if (current == LiveWallpaper.NONE) LiveWallpaper.MIDNIGHT_GT else current)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Live & Car Wallpapers", style = Type.callout.copy(fontWeight = FontWeight.SemiBold))
+                Text(
+                    "Active: ${current.title} · Midnight GT, Sunset Drift & more",
+                    style = Type.footnote,
+                    color = palette.secondary,
+                )
+            }
+            Sign(Signs.Next, 18.dp, palette.secondary)
         }
     }
 
@@ -384,7 +425,7 @@ class PortalHubActivity : ScreenActivity() {
     @Composable
     private fun OsVersionTabs(selected: Int, onPick: (Int) -> Unit) {
         val palette = LocalPalette.current
-        val tabs = listOf("iOS 27 (Native)", "iOS 18.7.2 (Androi)")
+        val tabs = listOf("iOS 27 (Native)", "iOS 18.7.2")
         Row(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
@@ -415,20 +456,22 @@ class PortalHubActivity : ScreenActivity() {
 
     @Composable
     private fun NativeDevicesSection(active: Device, overlay: Overlay) {
-        val items = Device.listed().map { d ->
+        val allDevices = Device.listed()
+        val installedCount = allDevices.count { it.installed(this) }
+        val items = allDevices.map { d ->
             val installed = d.installed(this)
             val isCurrent = d == active
             val status = when {
-                isCurrent && installed -> "Active · ${d.build}"
-                installed -> "Installed · ${d.build}"
-                else -> "${formatBytes(d.downloadTotal())} download · ${d.build}"
+                isCurrent && installed -> "Active · ${d.build} · side-by-side"
+                installed -> "Installed side-by-side · tap to switch"
+                else -> "${formatBytes(d.downloadTotal())} · tap to install alongside"
             }
             RowItem(
                 title = "${d.kind} (${d.system} ${d.version})",
                 detail = status,
                 icon = Tile(deviceSign(d), deviceColor(d)),
                 selected = isCurrent,
-                mark = if (isCurrent) Mark.OK else Mark.NEXT,
+                mark = if (isCurrent) Mark.OK else if (installed) Mark.OK else Mark.NEXT,
                 onClick = {
                     if (isCurrent) {
                         if (installed) openMain()
@@ -441,11 +484,11 @@ class PortalHubActivity : ScreenActivity() {
                         )
                     } else {
                         overlay.alert(
-                            if (installed) "Switch to ${d.name}?" else "Set up ${d.name}?",
-                            if (installed) "${d.system} ${d.version} is already installed. PortalOS will switch to it on the next launch."
-                            else "${d.system} ${d.version} (${d.build}) needs about ${formatBytes(d.downloadTotal())} downloaded directly from Apple's servers.",
+                            if (installed) "Switch to ${d.name}?" else "Install ${d.name} side by side?",
+                            if (installed) "${d.system} ${d.version} is already installed alongside your other systems. PortalOS will keep every installed system safe and switch to ${d.name}."
+                            else "${d.system} ${d.version} (${d.build}) installs into its own isolated folder (~${formatBytes(d.downloadTotal())} from Apple's servers). Your existing systems stay installed.",
                             AlertButton(getString(android.R.string.cancel)),
-                            AlertButton(if (installed) "Switch" else "Set up") {
+                            AlertButton(if (installed) "Switch" else "Install Alongside") {
                                 Device.select(applicationContext, d)
                                 changed()
                                 val intent = if (installed) {
@@ -463,38 +506,35 @@ class PortalHubActivity : ScreenActivity() {
         }
         SectionCard(
             Section(
-                header = "iOS 27 Systems (Native Engine)",
-                footer = "Every system runs natively on arm64 using official Apple IPSW firmware prepared on-device. Each device keeps its own apps, data, and settings.",
+                header = "Side-by-Side Systems ($installedCount of ${allDevices.size} installed)",
+                footer = "Every system runs natively on arm64 in its own isolated storage folder, so you can install iPhone, iPad, Mac, Watch, TV, HomeView, and Vision Pro side by side without wiping apps or data.",
                 items = items,
             ),
         )
     }
 
     @Composable
-    private fun Ios18AndroiSection() {
+    private fun Ios18StatusSection() {
         val sha256 = "5c0d2aed5451fa1871a1b2822eeedcbc323a082d616b8453dfebb99edf5caecb"
         SectionCard(
             Section(
                 header = "iOS 18.7.2 · iPhone XR (22H124)",
-                footer = "PortalOS's native C++ kernel only carries iOS 27.2.1/27.3 shared-cache patches and Metal bundles, so iOS 18.7.2 cannot boot inside this engine. To run iOS 18.7.2 right now (8.68 GB, great for 4–6 GB RAM phones), install the separate Androi app (Rust androk engine) side by side.",
+                footer = "Booting iOS 18.7.2 requires an iOS 18 kernel ABI, Darwin 24 syscall/MIG tables, iOS 18 shared-cache patches, and a matching Metal bundle. PortalOS's current engine only ships iOS 27.2.1/27.3 support, so an unbootable download button is intentionally disabled rather than wasting 8.68 GB.",
                 items = listOf(
                     NoteItem(
-                        "Source: Apple iPhone XR IPSW (iPhone11,8_18.7.2_22H124_Restore.ipsw · 8.68 GB). Requires the separate Androi Rust engine (androk).",
+                        "Not yet runnable in this kernel engine (requires iOS 18 Darwin 24 ABI & cache patches).",
                         icon = Tile(Signs.Phone, Hue.Indigo),
                         mark = Mark.WARNING,
                     ),
                     RowItem(
-                        title = "Open Androi v0.4.1 Releases",
-                        detail = "github.com/RanPray/Androi (GPL-3.0, installs separately)",
-                        icon = Tile(Signs.Download, Hue.Blue),
-                        mark = Mark.NEXT,
-                        action = true,
-                        onClick = { openUrl("https://github.com/RanPray/Androi/releases/latest") },
+                        title = "Target IPSW",
+                        detail = "iPhone11,8_18.7.2_22H124_Restore.ipsw · 8.68 GB",
+                        icon = Tile(Signs.File, Hue.Slate),
                     ),
                     RowItem(
                         title = "Copy iOS 18.7.2 IPSW SHA-256",
                         detail = "${sha256.take(18)}…${sha256.takeLast(12)}",
-                        icon = Tile(Signs.Copy, Hue.Slate),
+                        icon = Tile(Signs.Copy, Hue.Blue),
                         action = true,
                         onClick = {
                             val cm = getSystemService(ClipboardManager::class.java)
@@ -507,13 +547,13 @@ class PortalHubActivity : ScreenActivity() {
         )
         SectionCard(
             Section(
-                header = "Other Devices on iOS 18 Era",
-                footer = "Neither PortalOS's engine nor Androi ships iOS 18-era builds for these devices yet. Use the iOS 27 tab above for real bootable iPad, MacBook, Watch, TV, HomeView, and Vision Pro.",
+                header = "Other Devices (iOS 18 Era)",
+                footer = "No iOS 18-era ports exist yet for these devices in PortalOS. Use the iOS 27 (Native) tab to install and run all 7 side by side.",
                 items = listOf(
-                    RowItem("iPad (iPadOS 18)", "Not ported yet (Androi plans iPadOS for 0.5)", Tile(Signs.Tablet, Hue.Grey)),
-                    RowItem("MacBook (macOS 15)", "Not ported yet — use macOS 27.2.1 tab", Tile(Signs.Laptop, Hue.Grey)),
-                    RowItem("Apple Watch (watchOS 11)", "Not ported yet — use watchOS 27.2 tab", Tile(Signs.Watch, Hue.Grey)),
-                    RowItem("Apple TV / HomeView / Vision", "Not ported yet — use 27.x tab", Tile(Signs.Tv, Hue.Grey)),
+                    RowItem("iPad (iPadOS 18)", "Not supported yet — use iPadOS 27.2.1", Tile(Signs.Tablet, Hue.Grey)),
+                    RowItem("MacBook (macOS 15)", "Not supported yet — use macOS 27.2.1", Tile(Signs.Laptop, Hue.Grey)),
+                    RowItem("Apple Watch (watchOS 11)", "Not supported yet — use watchOS 27.2", Tile(Signs.Watch, Hue.Grey)),
+                    RowItem("Apple TV / HomeView / Vision", "Not supported yet — use 27.x", Tile(Signs.Tv, Hue.Grey)),
                 ),
             ),
         )
