@@ -372,7 +372,7 @@ final class PanelLink {
 
     synchronized void screenKeyboard(int slot, String uuid) {
         // IDKB: present and left Shift. No Android device or indicator LEDs.
-        send(devicePacket(KEYBOARD, slot, 0, 0, 1 | (1 << 9), uuid, "iDroid Keyboard"));
+        send(devicePacket(KEYBOARD, slot, 0, 0, 1 | (1 << 9), uuid, "PortalOS Keyboard"));
     }
 
     // Hold the writer lock across the chord so a reconnect cannot keep a modifier down.

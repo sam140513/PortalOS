@@ -6,9 +6,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,12 +16,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -38,17 +36,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.custom.myoslauncher.ui.ActionBar
 import com.custom.myoslauncher.ui.AlertButton
+import com.custom.myoslauncher.ui.CustomItem
 import com.custom.myoslauncher.ui.Hue
 import com.custom.myoslauncher.ui.LocalOverlay
 import com.custom.myoslauncher.ui.LocalPalette
 import com.custom.myoslauncher.ui.Mark
 import com.custom.myoslauncher.ui.NoteItem
+import com.custom.myoslauncher.ui.Overlay
 import com.custom.myoslauncher.ui.Page
 import com.custom.myoslauncher.ui.Palette
 import com.custom.myoslauncher.ui.RowItem
@@ -56,6 +57,7 @@ import com.custom.myoslauncher.ui.Section
 import com.custom.myoslauncher.ui.SectionCard
 import com.custom.myoslauncher.ui.Sign
 import com.custom.myoslauncher.ui.Signs
+import com.custom.myoslauncher.ui.SwitchItem
 import com.custom.myoslauncher.ui.Text
 import com.custom.myoslauncher.ui.Tile
 import com.custom.myoslauncher.ui.Type
@@ -67,16 +69,18 @@ import kotlin.concurrent.thread
 
 /**
  * PortalOS revamped Compose hub & settings screen inspired by Androi's clean card layout:
- * - Active OS hero card with live status, Start/Resume, App Store, and Restart actions
- * - Dual-version selector (iOS 27 across all 7 native ikernel devices, plus honest iOS 18.7.2
- *   Androi/androk card with official IPSW specs & release link)
- * - One-tap Smoothness presets tuned from live SM6475 / Adreno 710 logs
- * - Clean categorized settings cards + live search + Remove iOS storage manager
+ * - Hero card with PortalOS orbital emblem, live GPU/Vulkan status badge, Start/Resume,
+ *   App Store, Restart, and Stop buttons
+ * - Dual-version switcher (iOS 27 across all 7 native ikernel devices + honest iOS 18.7.2 card)
+ * - 1-tap Smoothness presets tuned from live SM6475 / Adreno 710 logs
+ * - Inline Quick Controls (lock on exit, resume menu, screen pin, Dynamic Island)
+ * - Organized settings cards, live search, Remove iOS, and Reset iOS Software Passcode
  */
 class PortalHubActivity : ScreenActivity() {
-    private var selectedOsTab by mutableIntStateOf(0) // 0 = iOS 27 (native), 1 = iOS 18.7.2 (Androi)
+    private var selectedOsTab by mutableIntStateOf(0)
     private var query by mutableStateOf("")
     private var deleting by mutableStateOf(false)
+    private var stopping by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -97,6 +101,7 @@ class PortalHubActivity : ScreenActivity() {
         val freeBytes = remember(revision) { Setup.freeStorage(c) }
         val preset = remember(revision) { Gpu.SmoothnessPreset.current(c) }
         val gpuSummary = remember(revision) { Gpu.socTuningSummary(c) }
+        val gpuBadge = remember(revision) { liveGpuBadge(active) }
         var running by remember { mutableStateOf(false) }
         var waiting by remember { mutableIntStateOf(0) }
         LaunchedEffect(revision) {
@@ -104,9 +109,9 @@ class PortalHubActivity : ScreenActivity() {
             waiting = withContext(Dispatchers.IO) { BootedSettings.waiting(applicationContext) }
         }
 
-        val overlay = LocalOverlay.current
         val bar: (@Composable () -> Unit)? = if (waiting > 0 && running) {
             {
+                val overlay = LocalOverlay.current
                 ActionBar(
                     resources.getQuantityString(R.plurals.settings_waiting, waiting, waiting),
                     getString(R.string.settings_waiting_detail),
@@ -135,26 +140,49 @@ class PortalHubActivity : ScreenActivity() {
         } else null
 
         Page("PortalOS", getString(R.string.back), ::finish, bar) {
-            HeroCard(active, installed, running, freeBytes)
+            val overlay = LocalOverlay.current
+            HeroCard(active, installed, running, freeBytes, gpuBadge, overlay)
             SearchField(query) { query = it }
 
             val q = query.trim().lowercase(Locale.ROOT)
             if (q.isEmpty()) {
                 OsVersionTabs(selectedOsTab) { selectedOsTab = it }
                 if (selectedOsTab == 0) {
-                    NativeDevicesSection(active)
+                    NativeDevicesSection(active, overlay)
                 } else {
                     Ios18AndroiSection()
                 }
                 SmoothnessSection(preset, gpuSummary, running)
+                QuickControlsSection(active)
             }
 
-            settingsSections(active, q).forEach { SectionCard(it) }
+            settingsSections(active, q, overlay).forEach { SectionCard(it) }
+        }
+    }
+
+    private fun liveGpuBadge(device: Device): String {
+        val home = device.home(this)
+        if (Gpu.cpuChosen(this) || File(home, "no-gpu").exists()) return "CPU rendering (manual)"
+        val saved = Kernel.lines(File(home, Gpu.DRIVER))
+        val drv = if (saved.isNotEmpty()) saved[0] else ""
+        val turnipMode = Gpu.TurnipMode.current(this)
+        return when (drv) {
+            "turnip" -> "GPU: Turnip ${if (turnipMode == Gpu.TurnipMode.SYSMEM) "Sysmem" else "Safe"} (Vulkan)"
+            "panvk" -> "GPU: PanVK (Vulkan)"
+            "system" -> "GPU: System Vulkan"
+            else -> if (Gpu.prefersTurnipSoc()) "GPU: Turnip Sysmem (Vulkan)" else "GPU: Vulkan Auto"
         }
     }
 
     @Composable
-    private fun HeroCard(active: Device, installed: Boolean, running: Boolean, freeBytes: Long) {
+    private fun HeroCard(
+        active: Device,
+        installed: Boolean,
+        running: Boolean,
+        freeBytes: Long,
+        gpuBadge: String,
+        overlay: Overlay,
+    ) {
         val statusText = when {
             running -> "Running"
             installed -> "Ready"
@@ -166,12 +194,13 @@ class PortalHubActivity : ScreenActivity() {
             else -> Color(0xFFFBBF24)
         }
         val gradient = Brush.linearGradient(
-            listOf(Color(0xFF0A4EB8), Color(0xFF1D4ED8), Color(0xFF4338CA)),
+            listOf(Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF0E7490)),
         )
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(28.dp))
                 .background(gradient)
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -185,32 +214,55 @@ class PortalHubActivity : ScreenActivity() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(statusColor))
-                    Text(statusText, style = Type.footnote, color = Color.White.copy(alpha = 0.92f))
+                    Text(statusText, style = Type.footnote, color = Color.White.copy(alpha = 0.94f))
                 }
                 Box(
                     Modifier.clip(RoundedCornerShape(999.dp))
-                        .background(Color.White.copy(alpha = 0.16f))
+                        .background(Color.White.copy(alpha = 0.15f))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
+                    Text("${formatBytes(freeBytes)} free", style = Type.footnote, color = Color.White)
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(
+                    Modifier.size(54.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_launcher_foreground),
+                        contentDescription = "PortalOS",
+                        modifier = Modifier.size(48.dp),
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        "${formatBytes(freeBytes)} free",
-                        style = Type.footnote,
+                        "${active.system} ${active.version}",
+                        style = Type.title,
                         color = Color.White,
+                    )
+                    Text(
+                        "${active.name} · Build ${active.build}",
+                        style = Type.subhead,
+                        color = Color.White.copy(alpha = 0.80f),
                     )
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    "${active.system} ${active.version}",
-                    style = Type.title,
-                    color = Color.White,
-                )
-                Text(
-                    "${active.name} · Build ${active.build} · PortalOS ${UpdateCheck.currentVersion(this@PortalHubActivity)}",
-                    style = Type.subhead,
-                    color = Color.White.copy(alpha = 0.80f),
-                )
+            Box(
+                Modifier.clip(RoundedCornerShape(999.dp))
+                    .background(Color(0xFF06B6D4).copy(alpha = 0.22f))
+                    .border(1.dp, Color(0xFF22D3EE).copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            ) {
+                Text(gpuBadge, style = Type.footnote, color = Color(0xFFCFFAFE))
             }
 
             Row(
@@ -219,11 +271,12 @@ class PortalHubActivity : ScreenActivity() {
             ) {
                 HeroButton(
                     label = when {
-                        running -> "Resume"
-                        installed -> "Start"
+                        running -> "Return to iOS"
+                        installed -> "Start iOS"
                         else -> "Set up"
                     },
-                    primary = true,
+                    bg = Color.White,
+                    fg = Color(0xFF0F172A),
                     modifier = Modifier.weight(1f),
                 ) {
                     if (installed) openMain()
@@ -231,17 +284,40 @@ class PortalHubActivity : ScreenActivity() {
                 }
                 HeroButton(
                     label = "App Store",
-                    primary = false,
+                    bg = Color.White.copy(alpha = 0.16f),
+                    fg = Color.White,
                     modifier = Modifier.weight(1f),
                 ) {
                     startActivity(Intent(this@PortalHubActivity, IpaStoreActivity::class.java))
                 }
-                if (running) {
+            }
+
+            if (running) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     HeroButton(
-                        label = "Restart",
-                        primary = false,
+                        label = "Restart iOS",
+                        bg = Color.White.copy(alpha = 0.14f),
+                        fg = Color.White,
+                        modifier = Modifier.weight(1f),
                     ) {
                         restartGuest()
+                    }
+                    HeroButton(
+                        label = if (stopping) "Stopping…" else "Stop iOS",
+                        bg = Color(0xFFDC2626).copy(alpha = 0.85f),
+                        fg = Color.White,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        if (stopping) return@HeroButton
+                        overlay.alert(
+                            "Stop ${active.system}?",
+                            "This cleanly powers down ${active.system} and frees its memory.",
+                            AlertButton(getString(android.R.string.cancel)),
+                            AlertButton("Stop", danger = true) { stopGuest() },
+                        )
                     }
                 }
             }
@@ -251,18 +327,17 @@ class PortalHubActivity : ScreenActivity() {
     @Composable
     private fun HeroButton(
         label: String,
-        primary: Boolean,
+        bg: Color,
+        fg: Color,
         modifier: Modifier = Modifier,
         onClick: () -> Unit,
     ) {
-        val bg = if (primary) Color.White else Color.White.copy(alpha = 0.18f)
-        val fg = if (primary) Color(0xFF0A4EB8) else Color.White
         Box(
             modifier.height(44.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(bg)
                 .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(label, style = Type.button, color = fg, maxLines = 1)
@@ -339,8 +414,7 @@ class PortalHubActivity : ScreenActivity() {
     }
 
     @Composable
-    private fun NativeDevicesSection(active: Device) {
-        val overlay = LocalOverlay.current
+    private fun NativeDevicesSection(active: Device, overlay: Overlay) {
         val items = Device.listed().map { d ->
             val installed = d.installed(this)
             val isCurrent = d == active
@@ -457,7 +531,7 @@ class PortalHubActivity : ScreenActivity() {
                 header = "Performance & Smoothness",
                 footer = gpuSummary + if (running) "\nRestart iOS to apply refresh-rate changes." else "",
                 items = listOf(
-                    com.custom.myoslauncher.ui.CustomItem("Smoothness Presets") {
+                    CustomItem("Smoothness Presets") {
                         Column(
                             Modifier.fillMaxWidth().padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -507,8 +581,43 @@ class PortalHubActivity : ScreenActivity() {
     }
 
     @Composable
-    private fun settingsSections(active: Device, q: String): List<Section> {
-        val overlay = LocalOverlay.current
+    private fun QuickControlsSection(active: Device) {
+        val prefs = getSharedPreferences("panel", MODE_PRIVATE)
+        val lockOnExit = prefs.getBoolean(LockScreen.LOCK_PREF, true)
+        val resumeMenu = prefs.getBoolean(MainActivity.RESUME_MENU_PREF, true)
+        val pinScreen = prefs.getBoolean("pin-screen", true)
+        val dynamicIsland = prefs.getString(Kernel.DYNAMIC_ISLAND, "off") != "off"
+
+        SectionCard(
+            Section(
+                header = "Quick Controls",
+                footer = "Lock on exit automatically locks iOS whenever you leave PortalOS. Resume menu shows Return to iOS, Settings, and Stop when reopening.",
+                items = buildList {
+                    add(SwitchItem("Lock iOS when exiting app", lockOnExit) {
+                        prefs.edit().putBoolean(LockScreen.LOCK_PREF, it).apply()
+                        changed()
+                    })
+                    add(SwitchItem("Show Resume menu on reopen", resumeMenu) {
+                        prefs.edit().putBoolean(MainActivity.RESUME_MENU_PREF, it).apply()
+                        changed()
+                    })
+                    add(SwitchItem("Pin screen & block Android gestures", pinScreen) {
+                        prefs.edit().putBoolean("pin-screen", it).apply()
+                        changed()
+                    })
+                    if (active == Device.PHONE) {
+                        add(SwitchItem("Dynamic Island (extra GPU cost)", dynamicIsland) {
+                            prefs.edit().putString(Kernel.DYNAMIC_ISLAND, if (it) "activities" else "off").apply()
+                            changed()
+                        })
+                    }
+                },
+            ),
+        )
+    }
+
+    @Composable
+    private fun settingsSections(active: Device, q: String, overlay: Overlay): List<Section> {
         val aksFile = File(Kernel.home(this), "aks.passcode")
 
         val all = listOf(
@@ -649,7 +758,7 @@ class PortalHubActivity : ScreenActivity() {
         }
     }
 
-    private fun confirmRemovePicker(overlay: com.custom.myoslauncher.ui.Overlay) {
+    private fun confirmRemovePicker(overlay: Overlay) {
         if (deleting) return
         if (DownloadService.running() || Installer.busy()) {
             overlay.alert("Busy", getString(R.string.settings_device_busy), AlertButton(getString(android.R.string.ok)))
@@ -696,6 +805,22 @@ class PortalHubActivity : ScreenActivity() {
                 }
             },
         )
+    }
+
+    private fun stopGuest() {
+        if (stopping) return
+        stopping = true
+        val app = applicationContext
+        LocationLink.stop(app)
+        thread(name = "hub-stop") {
+            Kernel.shutdownAll(app)
+            runOnUiThread {
+                MainActivity.closeTask()
+                stopping = false
+                changed()
+                Toast.makeText(app, "Stopped", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun openMain() {

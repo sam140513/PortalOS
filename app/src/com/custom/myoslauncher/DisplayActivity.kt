@@ -211,9 +211,9 @@ class DisplayActivity : ScreenActivity() {
                 },
             ),
         ))
-        fun switch(title: Int, footer: Int, store: SharedPreferences, key: String) = add(Section(
+        fun switch(title: Int, footer: Int, store: SharedPreferences, key: String, fallback: Boolean = false) = add(Section(
             footer = getString(footer),
-            items = listOf(SwitchItem(getString(title), store.getBoolean(key, false)) {
+            items = listOf(SwitchItem(getString(title), store.getBoolean(key, fallback)) {
                 store.edit().putBoolean(key, it).apply()
                 changed()
             }),
@@ -221,7 +221,7 @@ class DisplayActivity : ScreenActivity() {
         offersImmersive = offersImmersive || Device.offersImmersive(c)
         if (offersImmersive)
             switch(R.string.phone_immersive, R.string.phone_immersive_detail, prefs, PhoneDisplay.IMMERSIVE)
-        switch(R.string.settings_lock_screen, R.string.settings_lock_screen_detail, panel, LockScreen.LOCK_PREF)
+        switch(R.string.settings_lock_screen, R.string.settings_lock_screen_detail, panel, LockScreen.LOCK_PREF, true)
         val lockMode = MyOsLockOverlay.mode(c)
         val lockOptions = listOf(
             R.string.settings_lock_overlay_off,

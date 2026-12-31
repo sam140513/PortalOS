@@ -54,6 +54,11 @@ public class MainActivity extends Activity {
     private PerformanceOverlay performance;
     private MyOsLockOverlay lockOverlay;
     private boolean showLockOnResume = true;
+    static final String RESUME_MENU_PREF = "resume_menu";
+    private boolean showResumeMenu;
+    private boolean hadActiveGuest;
+    private boolean skipNextResumeMenu;
+    private android.app.Dialog resumeDialog;
     private HomeReady homeReady;
     private OrientationLockSync orientationLock;
     private int appliedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
@@ -1257,17 +1262,148 @@ public class MainActivity extends Activity {
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener
             lockPrefChanged = (prefs, key) -> {
                 if (!LockScreen.LOCK_PREF.equals(key)) return;
-                if (prefs.getBoolean(LockScreen.LOCK_PREF, false)) registerLockReceiver();
+                if (prefs.getBoolean(LockScreen.LOCK_PREF, true)) registerLockReceiver();
                 else {
                     unregisterLockReceiver();
                     if (panel != null) panel.cancelGuestLock();
                 }
             };
 
-    /** Settings asks for iOS's own Lock Screen on leaving and returning. */
+    /** Settings asks for iOS's own Lock Screen on leaving and returning (enabled by default). */
     private boolean lockScreen() {
         return phone && getSharedPreferences("panel", MODE_PRIVATE)
-                .getBoolean(LockScreen.LOCK_PREF, false);
+                .getBoolean(LockScreen.LOCK_PREF, true);
+    }
+
+    private boolean resumeMenuEnabled() {
+        return phone && getSharedPreferences("panel", MODE_PRIVATE)
+                .getBoolean(RESUME_MENU_PREF, true);
+    }
+
+    /** Androi-style glass pause menu shown when reopening PortalOS while iOS is running. */
+    private void showAndroiResumeMenu() {
+        if (resumeDialog != null && resumeDialog.isShowing()) return;
+        if (isFinishing() || isDestroyed() || isInPictureInPictureMode()) return;
+        android.app.Dialog d = new android.app.Dialog(this, R.style.Idroid_Dialog_Transparent);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        d.setCancelable(true);
+        d.setCanceledOnTouchOutside(false);
+
+        android.widget.LinearLayout card = new android.widget.LinearLayout(this);
+        card.setOrientation(android.widget.LinearLayout.VERTICAL);
+        card.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        int pad = Math.round(24 * getResources().getDisplayMetrics().density);
+        int gap = Math.round(12 * getResources().getDisplayMetrics().density);
+        card.setPadding(pad, pad, pad, pad);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{0xEE0F172A, 0xEE1E1B4B});
+        bg.setCornerRadius(28 * getResources().getDisplayMetrics().density);
+        bg.setStroke(Math.round(1 * getResources().getDisplayMetrics().density), 0x33FFFFFF);
+        card.setBackground(bg);
+
+        android.widget.ImageView logo = new android.widget.ImageView(this);
+        logo.setImageResource(R.drawable.ic_launcher_foreground);
+        int logoSize = Math.round(64 * getResources().getDisplayMetrics().density);
+        card.addView(logo, new android.widget.LinearLayout.LayoutParams(logoSize, logoSize));
+
+        Device cur = Device.current(this);
+        android.widget.TextView title = new android.widget.TextView(this);
+        title.setText(cur.system + " is paused");
+        title.setTextColor(0xFFFFFFFF);
+        title.setTextSize(20);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setGravity(android.view.Gravity.CENTER);
+        android.widget.LinearLayout.LayoutParams tLp = new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        tLp.topMargin = gap;
+        card.addView(title, tLp);
+
+        android.widget.TextView sub = new android.widget.TextView(this);
+        sub.setText(cur.name + " · Locked on exit");
+        sub.setTextColor(0xB8E2E8F0);
+        sub.setTextSize(13);
+        sub.setGravity(android.view.Gravity.CENTER);
+        android.widget.LinearLayout.LayoutParams sLp = new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        sLp.topMargin = Math.round(4 * getResources().getDisplayMetrics().density);
+        sLp.bottomMargin = Math.round(20 * getResources().getDisplayMetrics().density);
+        card.addView(sub, sLp);
+
+        Runnable dismiss = () -> {
+            if (resumeDialog != null) {
+                try { resumeDialog.dismiss(); } catch (Exception ignored) { }
+                resumeDialog = null;
+            }
+        };
+
+        card.addView(resumeButton("Return to " + cur.system, 0xFF2563EB, 0xFFFFFFFF, () -> {
+            dismiss.run();
+            if (panel != null) panel.wakeGuest();
+            applyImmersiveMode();
+        }));
+        card.addView(resumeButton("Settings", 0x26FFFFFF, 0xFFFFFFFF, () -> {
+            dismiss.run();
+            skipNextResumeMenu = true;
+            unpinIfPinned();
+            startActivity(new android.content.Intent(this, PortalHubActivity.class)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        }));
+        card.addView(resumeButton("Stop " + cur.system, 0xCCDC2626, 0xFFFFFFFF, () -> {
+            dismiss.run();
+            android.content.Context app = getApplicationContext();
+            LocationLink.stop(app);
+            new Thread(() -> {
+                Kernel.shutdownAll(app);
+                runOnUiThread(() -> {
+                    closeTask();
+                    if (!isFinishing() && !isDestroyed()) finishAndRemoveTask();
+                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                            () -> android.os.Process.killProcess(android.os.Process.myPid()), 300);
+                });
+            }, "resume-stop").start();
+        }));
+
+        d.setContentView(card);
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x88000000));
+            if (Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius(Math.round(20 * getResources().getDisplayMetrics().density));
+            int width = Math.min(Math.round(320 * getResources().getDisplayMetrics().density),
+                    Math.round(getResources().getDisplayMetrics().widthPixels * 0.86f));
+            w.setLayout(width, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        d.setOnDismissListener(dialog -> {
+            if (resumeDialog == dialog) resumeDialog = null;
+        });
+        resumeDialog = d;
+        d.show();
+    }
+
+    private android.view.View resumeButton(String label, int bgColor, int fgColor, Runnable onClick) {
+        float dens = getResources().getDisplayMetrics().density;
+        android.widget.TextView b = new android.widget.TextView(this);
+        b.setText(label);
+        b.setTextColor(fgColor);
+        b.setTextSize(15);
+        b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        b.setGravity(android.view.Gravity.CENTER);
+        b.setPadding(Math.round(16 * dens), Math.round(13 * dens), Math.round(16 * dens), Math.round(13 * dens));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(bgColor);
+        bg.setCornerRadius(14 * dens);
+        b.setBackground(bg);
+        b.setClickable(true);
+        b.setFocusable(true);
+        b.setOnClickListener(v -> onClick.run());
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = Math.round(10 * dens);
+        b.setLayoutParams(lp);
+        return b;
     }
 
     /**
@@ -1587,6 +1723,10 @@ public class MainActivity extends Activity {
         if (showLockOnResume && lockOverlay != null && !isInPictureInPictureMode()) {
             showLockOnResume = false;
             lockOverlay.lockAndShow();
+        }
+        if (showResumeMenu && resumeMenuEnabled() && !isInPictureInPictureMode()) {
+            showResumeMenu = false;
+            showAndroiResumeMenu();
         }
         if (lockEntryPending) {
             lockEntryPending = false;
@@ -2128,8 +2268,18 @@ public class MainActivity extends Activity {
             // Picture-in-picture is still in front of the user, so it is not leaving,
             // and neither is recreation (rotation, theme): the replacement activity
             // is the same visit, and a lock press here would land under it.
-            if (lockScreen() && !isInPictureInPictureMode() && !isChangingConfigurations())
-                panel.lockGuest();
+            if (!isInPictureInPictureMode() && !isChangingConfigurations()) {
+                if (lockScreen()) panel.lockGuest();
+                if (!recreatingAfterRestart && (guestBooted || hadActiveGuest)) {
+                    hadActiveGuest = true;
+                    if (skipNextResumeMenu) skipNextResumeMenu = false;
+                    else showResumeMenu = true;
+                }
+            }
+        }
+        if (resumeDialog != null) {
+            try { resumeDialog.dismiss(); } catch (Exception ignored) { }
+            resumeDialog = null;
         }
         unregisterLockReceiver();
         bluetooth.stop();

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PortalOS App Store shortcut icon: matching orbital dark/cyan download emblem. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF0F172A"
+        android:pathData="M12,0a12,12 0 1,0 0,24a12,12 0 1,0 0,-24z" />
+    <path
+        android:fillColor="#FF06B6D4"
+        android:fillType="evenOdd"
+        android:pathData="M12,1.5a10.5,10.5 0 1,0 0,21a10.5,10.5 0 1,0 0,-21zM12,2.8a9.2,9.2 0 1,0 0,18.4a9.2,9.2 0 1,0 0,-18.4z" />
+    <path
+        android:fillColor="#FF38BDF8"
+        android:pathData="M11,6.5h2v7.2l2.6,-2.6l1.4,1.4l-5,5l-5,-5l1.4,-1.4l2.6,2.6V6.5zM6.5,17.2h11v1.8h-11v-1.8z" />
+</vector>

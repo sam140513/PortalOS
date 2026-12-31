@@ -15,7 +15,7 @@
     <shortcut
         android:shortcutId="appstore"
         android:enabled="true"
-        android:icon="@drawable/ic_shortcut_settings"
+        android:icon="@drawable/ic_shortcut_store"
         android:shortcutShortLabel="@string/ipa_store_title"
         android:shortcutLongLabel="@string/ipa_store_title">
         <intent

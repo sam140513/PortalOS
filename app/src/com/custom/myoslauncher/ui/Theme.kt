@@ -161,7 +161,7 @@ private class Fonts(c: Context) {
     }
 }
 
-private val LocalFonts = staticCompositionLocalOf<Fonts> { error("no IdroidTheme") }
+private val LocalFonts = staticCompositionLocalOf<Fonts> { error("no PortalOSTheme") }
 
 private fun style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, spacing: Double = 0.0) = TextStyle(
     fontWeight = weight,

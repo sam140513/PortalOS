@@ -372,7 +372,7 @@ final class Keyboard {
             if (slots[i] != null) continue;
             screenRemoved = removed;
             screenSlot = i;
-            link.screenKeyboard(i, uuid("iDroid on-screen keyboard", 0));
+            link.screenKeyboard(i, uuid("PortalOS on-screen keyboard", 0));
             return true;
         }
         return false;
