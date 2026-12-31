@@ -312,6 +312,7 @@ final class Gpu {
                     }
                     if (device == Device.PHONE || device == Device.PAD) {
                         try {
+                            PosterTendiesInstaller.applyPendingForCurrentDevice(c);
                             File root = new File(home, "root");
                             if (device == Device.PHONE && (probe == Probe.SERVICES || probe == Probe.APPS))
                                 PosterCache.refresh(root);
