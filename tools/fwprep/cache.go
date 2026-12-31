@@ -1003,6 +1003,42 @@ var visionDisplayPatches = []codePatch{
 	{addr: 0x4F5D8, sum: "88a4402565d28731f595555b13acca71f700c72f80ddc1a67693e38f68ddaac1", words: []uint32{0x2A1A03E8, 0xD503201F, 0xD503201F}},
 }
 
+const ios18CacheUUID = "b0128e36f72e3bc088dc2de31302b5a7"
+
+// iOS 18.7.2 (22H124, iPhone11,8) shared-cache code patches (CPU renderer & boot bring-up).
+// Every word verified byte-for-byte against the prepared 22H124 cache.
+var ios18CodePatches = []codePatch{
+	// QuartzCore: stop retrying 300x (30 s) for IOAcceleratorES when no GPU is present (cset w8, hi -> mov w8, #1).
+	{addr: 0x18489B0F8, expect: []uint32{0x1A9F97E8}, words: []uint32{0x52800028}},
+	// QuartzCore AppleDisplay::detachable_layer_impl: composite every layer into the main frame (tbz -> nop).
+	{addr: 0x184890DA0, expect: []uint32{0x36000060}, words: []uint32{0xD503201F}},
+	// DataMigration _DMPerformMigration: return YES immediately (mov w0, #1; ret).
+	{addr: 0x1DB7F7994, expect: []uint32{0xD503237F, 0xD10183FF}, words: []uint32{0x52800020, 0xD65F03C0}},
+	// SetupAssistant: BYSetupAssistantNeedsToRun -> NO, BYSetupAssistantHasCompletedInitialRun -> YES.
+	{addr: 0x1A8654BC8, expect: []uint32{0xD503237F, 0xD10203FF}, words: []uint32{0x52800000, 0xD65F03C0}},
+	{addr: 0x1A86550D0, expect: []uint32{0xD503237F, 0xD100C3FF}, words: []uint32{0x52800020, 0xD65F03C0}},
+	// SpringBoard: skip setup/activation checks and report lockdownState = 2 (activated).
+	{addr: 0x1D896A43C, expect: []uint32{0x340000E0}, words: []uint32{0x14000004}},
+	{addr: 0x1D8814BC8, expect: []uint32{0xB9400800}, words: []uint32{0x52800040}},
+	// SBTelephonyManager: drop endless 1 s retry loop without a cellular daemon.
+	{addr: 0x1D87533BC, expect: []uint32{0x943229E9}, words: []uint32{0xD503201F}},
+	// UIKit / SystemStatusUI: pick Split1170_Wide status bar instead of red Fallback bar on non-standard widths.
+	{addr: 0x186706664, expect: []uint32{0xD0340608, 0x9120A100}, words: []uint32{0xD03406C8, 0x9139C100}},
+	{addr: 0x1D7D1A2F4, expect: []uint32{0xF9411D00}, words: []uint32{0xF9414D00}},
+	// PhotosFormats / PosterBoardServices: save photo wallpapers as PNG/JPEG instead of HEIC/hvc1.
+	{addr: 0x1A4A128F4, expect: []uint32{0xD0212AC8, 0xF9440508}, words: []uint32{0x902175E8, 0x9126E108}},
+	{addr: 0x1A810F89C, expect: []uint32{0xB01F72E8, 0xF9440508}, words: []uint32{0xF01FBDE8, 0x9126E108}},
+	{addr: 0x1A4A19D88, expect: []uint32{0x91222108}, words: []uint32{0x9120A108}},
+	{addr: 0x1A4A19F24, expect: []uint32{0x91222108}, words: []uint32{0x9120A108}},
+	// ChronoServices ImageFormat: keep widget icon cache format as PNG instead of HEIC.
+	{addr: 0x190DAB5F8, expect: []uint32{0x54000261}, words: []uint32{0x14000013}},
+	{addr: 0x190E1057C, expect: []uint32{0xB5000268}, words: []uint32{0x14000013}},
+	// RenderBox ColorMode::pixel_format: stick to standard blendable formats instead of XR 550-555.
+	{addr: 0x213E4F930, expect: []uint32{0x54000103}, words: []uint32{0x14000008}},
+	// WebCore screenContentsFormat: request 8-bit contents (mov w0, #0; ret) for the software compositor.
+	{addr: 0x195869820, expect: []uint32{0xD503237F, 0xD10183FF}, words: []uint32{0x52800000, 0xD65F03C0}},
+}
+
 // The patches of the caches that have their own, by the UUID in the main file's header;
 // every other cache gets codePatches, which fail on a cache they were not made for.
 var patchesByCache = map[string][]codePatch{
@@ -1012,6 +1048,7 @@ var patchesByCache = map[string][]codePatch{
 	"ea61f97a47773ae1b13f1679d66c1aba": nil, // AppleTV14,1 24K312
 	"5d2c3c24243038ad87c8de1e45cab89c": watchCodePatches,
 	macCacheUUID:                       macCodePatches,
+	ios18CacheUUID:                     ios18CodePatches,
 }
 
 // Caches whose own patches are CPU-only GPU disables that ikernel restores when a GPU is

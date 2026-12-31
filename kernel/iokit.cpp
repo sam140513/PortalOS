@@ -1402,15 +1402,40 @@ void keep_backlight(const Value& display) {
 }
 
 // Puts the level last in use in place of the registry's, which is the middle of the range.
+// Also ensures backlight-calibration-parameters has current-for-max-backlight, which iOS 18
+// CoreBrightness passes straight to CFNumberGetValue without a NULL check.
 void restore_backlight() {
-  backlight::Level level;
-  if (!backlight::kept(backlight_file().c_str(), &level)) return;
   const auto entry = [](Value* v, const char* key) -> Value* {
     if (v && v->t == Value::kDict)
       for (auto& kv : v->dict)
         if (kv.first == key) return &kv.second;
     return nullptr;
   };
+  for (auto& n : g_nodes) {
+    if (n.cls != "AppleARMBacklight") continue;
+    Value* cal = entry(&n.props, "backlight-calibration-parameters");
+    if (cal && cal->t == Value::kDict) {
+      uint64_t max_cur = 1u << 16;
+      if (Value* params = entry(&n.props, "IODisplayParameters"))
+        if (Value* amps = entry(params, "BrightnessMicroAmps"))
+          if (Value* m = entry(amps, "max"); m && m->t == Value::kNumber && m->num)
+            max_cur = (m->num << 16) / 1000;
+      if (!max_cur) max_cur = 1u << 16;
+      uint64_t mid_cur = max_cur / 2 ? max_cur / 2 : (1u << 15);
+      if (Value* params = entry(&n.props, "IODisplayParameters"))
+        if (Value* amps = entry(params, "BrightnessMicroAmps"))
+          if (Value* v = entry(amps, "value"); v && v->t == Value::kNumber && v->num)
+            mid_cur = (v->num << 16) / 1000;
+      if (!entry(cal, "current-for-max-backlight"))
+        set_prop(*cal, "current-for-max-backlight", make_num(max_cur));
+      if (!entry(cal, "current-for-mid-backlight"))
+        set_prop(*cal, "current-for-mid-backlight", make_num(mid_cur));
+      if (!entry(cal, "hardware-max-current-limit"))
+        set_prop(*cal, "hardware-max-current-limit", make_num(max_cur));
+    }
+  }
+  backlight::Level level;
+  if (!backlight::kept(backlight_file().c_str(), &level)) return;
   const auto put = [&](Value* param, uint64_t v) {
     const Value* least = entry(param, "min");
     const Value* most = entry(param, "max");

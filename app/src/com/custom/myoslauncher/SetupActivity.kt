@@ -373,6 +373,7 @@ class SetupActivity : ScreenActivity() {
 
     private fun tile(d: Device) = when (d) {
         Device.PHONE -> Tile(Signs.Phone, Hue.Blue)
+        Device.PHONE_18 -> Tile(Signs.Phone, Hue.Indigo)
         Device.PAD -> Tile(Signs.Tablet, Hue.Indigo)
         Device.MAC -> Tile(Signs.Laptop, Hue.Slate)
         Device.WATCH -> Tile(Signs.Watch, Hue.Orange)

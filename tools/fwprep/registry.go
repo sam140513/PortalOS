@@ -884,6 +884,14 @@ func backlightService(node *regNode, id *ids) *regNode {
 		return 0
 	}
 	most, mid, least := fixed("LmaxProduct"), fixed("LmidProduct"), fixed("LminProduct")
+	maxCurrent := fixed("calibratedMaxCurrent")
+	if maxCurrent == 0 {
+		maxCurrent = 1 << 16
+	}
+	midCurrent := fixed("calibratedMidCurrent")
+	if midCurrent == 0 {
+		midCurrent = maxCurrent / 2
+	}
 	level := func(min, max, v uint64) vDict {
 		return vDict{{"min", vNum(min)}, {"max", vNum(max)}, {"value", vNum(v)}}
 	}
@@ -895,7 +903,10 @@ func backlightService(node *regNode, id *ids) *regNode {
 			{"BrightnessMicroAmps", level(0, milli(fixed("calibratedMaxCurrent")), milli(fixed("calibratedMidCurrent")))}}},
 		{"backlight-calibration-parameters", vDict{{"lMaxProduct", vNum(most)}, {"lMidProduct", vNum(mid)},
 			{"lMinProduct", vNum(least)}, {"lMaxPanel", vNum(most)}, {"lMidPanel", vNum(mid)},
-			{"lMinPanel", vNum(least)}, {"milliAmps2NitsScaleFactor", vNum(1 << 16)}}}}, id)
+			{"lMinPanel", vNum(least)}, {"milliAmps2NitsScaleFactor", vNum(1 << 16)},
+			{"current-for-max-backlight", vNum(maxCurrent)},
+			{"current-for-mid-backlight", vNum(midCurrent)},
+			{"hardware-max-current-limit", vNum(maxCurrent)}}}}, id)
 }
 
 func batteryService(id *ids) *regNode {

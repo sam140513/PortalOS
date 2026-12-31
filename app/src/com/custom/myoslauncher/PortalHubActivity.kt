@@ -515,21 +515,50 @@ class PortalHubActivity : ScreenActivity() {
 
     @Composable
     private fun Ios18StatusSection() {
+        val active = Device.current(this)
+        val d = Device.PHONE_18
+        val installed = d.installed(this)
+        val isCurrent = active == d
         val sha256 = "5c0d2aed5451fa1871a1b2822eeedcbc323a082d616b8453dfebb99edf5caecb"
+        val status = when {
+            isCurrent && installed -> "Active · 22H124 · tap to launch iOS 18.7.2"
+            installed -> "Installed side-by-side · tap to switch & boot"
+            else -> "${formatBytes(d.downloadTotal())} · tap to download & install alongside"
+        }
         SectionCard(
             Section(
                 header = "iOS 18.7.2 · iPhone XR (22H124)",
-                footer = "Booting iOS 18.7.2 requires an iOS 18 kernel ABI, Darwin 24 syscall/MIG tables, iOS 18 shared-cache patches, and a matching Metal bundle. PortalOS's current engine only ships iOS 27.2.1/27.3 support, so an unbootable download button is intentionally disabled rather than wasting 8.68 GB.",
+                footer = "Runs natively inside PortalOS alongside iOS 27.2.1 in its own isolated folder (files/ios18/). Currently uses the CPU compositor (an iOS 18 Metal GPU bundle requires a macOS/Xcode build). Your iOS 27.2.1 apps and data stay untouched.",
                 items = listOf(
-                    NoteItem(
-                        "Not yet runnable in this kernel engine (requires iOS 18 Darwin 24 ABI & cache patches).",
-                        icon = Tile(Signs.Phone, Hue.Indigo),
-                        mark = Mark.WARNING,
-                    ),
                     RowItem(
-                        title = "Target IPSW",
-                        detail = "iPhone11,8_18.7.2_22H124_Restore.ipsw · 8.68 GB",
-                        icon = Tile(Signs.File, Hue.Slate),
+                        title = "${d.kind} (${d.system} ${d.version})",
+                        detail = status,
+                        icon = Tile(Signs.Phone, Hue.Indigo),
+                        selected = isCurrent,
+                        mark = if (installed) Mark.OK else Mark.NEXT,
+                        onClick = {
+                            if (isCurrent) {
+                                if (installed) openMain()
+                                else startActivity(Intent(this, SetupActivity::class.java).putExtra(SetupActivity.FIRMWARE_STEP, true))
+                            } else if (DownloadService.running() || Installer.busy()) {
+                                Toast.makeText(this, getString(R.string.settings_device_busy), Toast.LENGTH_SHORT).show()
+                            } else {
+                                Device.select(applicationContext, d)
+                                changed()
+                                val intent = if (installed) {
+                                    Intent(this, MainActivity::class.java)
+                                } else {
+                                    Intent(this, SetupActivity::class.java).putExtra(SetupActivity.FIRMWARE_STEP, true)
+                                }
+                                startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                                finish()
+                            }
+                        },
+                    ),
+                    NoteItem(
+                        "CPU renderer mode active (iOS 18 Metal GPU bundle not built yet). Boot & SpringBoard run inside PortalOS.",
+                        icon = Tile(Signs.Processor, Hue.Teal),
+                        mark = Mark.OK,
                     ),
                     RowItem(
                         title = "Copy iOS 18.7.2 IPSW SHA-256",
@@ -548,12 +577,12 @@ class PortalHubActivity : ScreenActivity() {
         SectionCard(
             Section(
                 header = "Other Devices (iOS 18 Era)",
-                footer = "No iOS 18-era ports exist yet for these devices in PortalOS. Use the iOS 27 (Native) tab to install and run all 7 side by side.",
+                footer = "Only iPhone XR (iOS 18.7.2) is ported right now. Use the iOS 27 (Native) tab to install and run all 7 iOS 27.x systems side by side.",
                 items = listOf(
-                    RowItem("iPad (iPadOS 18)", "Not supported yet — use iPadOS 27.2.1", Tile(Signs.Tablet, Hue.Grey)),
-                    RowItem("MacBook (macOS 15)", "Not supported yet — use macOS 27.2.1", Tile(Signs.Laptop, Hue.Grey)),
-                    RowItem("Apple Watch (watchOS 11)", "Not supported yet — use watchOS 27.2", Tile(Signs.Watch, Hue.Grey)),
-                    RowItem("Apple TV / HomeView / Vision", "Not supported yet — use 27.x", Tile(Signs.Tv, Hue.Grey)),
+                    RowItem("iPad (iPadOS 18)", "Not ported yet — use iPadOS 27.2.1", Tile(Signs.Tablet, Hue.Grey)),
+                    RowItem("MacBook (macOS 15)", "Not ported yet — use macOS 27.2.1", Tile(Signs.Laptop, Hue.Grey)),
+                    RowItem("Apple Watch (watchOS 11)", "Not ported yet — use watchOS 27.2", Tile(Signs.Watch, Hue.Grey)),
+                    RowItem("Apple TV / HomeView / Vision", "Not ported yet — use 27.x", Tile(Signs.Tv, Hue.Grey)),
                 ),
             ),
         )
@@ -804,7 +833,7 @@ class PortalHubActivity : ScreenActivity() {
             overlay.alert("Busy", getString(R.string.settings_device_busy), AlertButton(getString(android.R.string.ok)))
             return
         }
-        val installed = Device.listed().filter { it.installed(this) }
+        val installed = Device.values().filter { it.installed(this) }
         if (installed.isEmpty()) {
             Toast.makeText(this, "No installed systems to remove", Toast.LENGTH_SHORT).show()
             return
@@ -895,7 +924,7 @@ class PortalHubActivity : ScreenActivity() {
     }
 
     private fun deviceSign(d: Device) = when (d) {
-        Device.PHONE -> Signs.Phone
+        Device.PHONE, Device.PHONE_18 -> Signs.Phone
         Device.PAD -> Signs.Tablet
         Device.MAC -> Signs.Laptop
         Device.WATCH -> Signs.Watch
@@ -906,6 +935,7 @@ class PortalHubActivity : ScreenActivity() {
 
     private fun deviceColor(d: Device) = when (d) {
         Device.PHONE -> Hue.Blue
+        Device.PHONE_18 -> Hue.Indigo
         Device.PAD -> Hue.Indigo
         Device.MAC -> Hue.Slate
         Device.WATCH -> Hue.Orange

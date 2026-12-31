@@ -31,6 +31,24 @@ enum Device {
             new long[] {51588L, 8965061L, 2415919104L, 8388608000L},
             new long[] {14_487_942_246L, 6_388_701_698L, 10_000_000L, 10_000_000L, 300_000_000L},
             30_000_000_000L, 1170f / 2532f, 1170),
+    /**
+     * iPhone XR (N841AP) running iOS 18.7.2 (22H124) side by side in files/ios18/.
+     * Runs on the CPU compositor until an iOS 18 Metal bundle is built with Xcode.
+     */
+    PHONE_18("iPhone11,8", "iPhone XR", "iPhone", "iOS", "18.7.2", "22H124", "ios18",
+            "https://updates.cdn-apple.com/2025FallFCS/fullrestores/089-20598/"
+                    + "F931AA9E-D08B-48D9-BA00-E52F26A230D2/iPhone11,8_18.7.2_22H124_Restore.ipsw",
+            8683872901L,
+            new String[] {
+                    "Firmware/all_flash/DeviceTree.n841ap.im4p",
+                    "043-81658-026.dmg",
+                    "043-82189-026.dmg.aea",
+                    "043-81469-025.dmg.aea"
+            },
+            // The ZIP stores 37032 bytes for the tree (inflates to 37017) and 8219883 for AppOS.
+            new long[] {37032L, 8219883L, 1677721600L, 6576668672L},
+            new long[] {12_000_000_000L, 4_200_000_000L, 10_000_000L, 10_000_000L, 300_000_000L},
+            22_000_000_000L, 828f / 1792f, 828),
     /** Vision Pro (N301AP). The single guest display is a 2x landscape viewport. */
     VISION("RealityDevice14,1", "Apple Vision Pro", "Apple Vision Pro", "visionOS", "27.2.1", "24N124", "vision",
             "https://updates.cdn-apple.com/2026FallFCS/6dde6100-c105-462d-81cc-99bdbd84de8b/"
@@ -164,12 +182,12 @@ enum Device {
      * of the App Store's kind, and room for iDroid's own daemons, which are built for it.
      */
     boolean ios() {
-        return this == PHONE || this == PAD;
+        return this == PHONE || this == PHONE_18 || this == PAD;
     }
 
     /** Whether the device is an iPhone: the phone's own controls (quick actions, picture in picture). */
     boolean iphone() {
-        return this == PHONE;
+        return this == PHONE || this == PHONE_18;
     }
 
     /** Whether the device runs tvOS, as an Apple TV and a HomeView do. */
@@ -179,7 +197,7 @@ enum Device {
 
     /** Whether the device accepts IPA app installs through idroid-installd. */
     boolean supportsIpa() {
-        return ios() || this == TV;
+        return (ios() && this != PHONE_18) || this == TV;
     }
 
     /** Whether Android's Wi-Fi state feeds this guest's Wi-Fi UI (iOS wifid, macOS airportd). */

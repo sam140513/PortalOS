@@ -78,7 +78,8 @@ final class GuestFiles {
             // Interrupted boots can otherwise send PreBoard into hardware recovery.
             new File(root, "private/var/mobile/Library/Caches/com.apple.PreBoard/BootCount").delete();
         }
-        if (!device.ios()) {  // the iOS daemons and audio driver are built for iOS
+        if (!device.ios() || device == Device.PHONE_18) {  // iOS 27 guest daemons/audio driver are built for iOS 27
+            if (device == Device.PHONE_18) shallowFramebuffer(root);
             // The watch also starts with a UTC Data volume, even alongside a local-time phone.
             timeZone(root, device);
             // fwprep's part of an update all the same: its daemon lists and the cache's code

@@ -234,13 +234,13 @@ final class Kernel {
         // Read once so a change during startup takes effect on the next boot.
         File root = new File(home, "root");
         android.content.SharedPreferences panelPrefs = c.getSharedPreferences("panel", Context.MODE_PRIVATE);
-        boolean camera = device != Device.VISION
+        boolean camera = device != Device.VISION && device != Device.PHONE_18
                 && (device != Device.PHONE || !safe && panelPrefs.getBoolean(CameraLink.ENABLED, true));
         // Keep --packages enabled on non-safe iOS/tvOS boots so first-time online bootstrap
         // installation (postinst /bin/sh scripts and in-session terminal spawns) works without
         // a reboot; all --packages paths are no-ops when no bootstrap root exists, and --tweaks
         // stays gated separately below on an installed bootstrap + explicit opt-in.
-        boolean packages = !safe && (device.ios() || device == Device.TV);
+        boolean packages = !safe && ((device.ios() && device != Device.PHONE_18) || device == Device.TV);
         PhoneDisplay display = null, lighter = null;
         boolean autoQuality = false;
         String macPanelSpec = null;
@@ -325,6 +325,9 @@ final class Kernel {
         if (device == Device.MAC) {
             cmd.add("--panel");
             cmd.add(macPanelSpec);
+        } else if (device == Device.PHONE_18) {
+            cmd.add("--panel");
+            cmd.add("828x1792@326");
         }
         if (device == Device.MAC || device == Device.VISION) {
             cmd.add("--touch-rotate");

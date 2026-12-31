@@ -198,7 +198,8 @@ final class Gpu {
      * GPU out on purpose.
      */
     static boolean cpuAllowed(Context c, File home) {
-        return Device.current(c) != Device.VISION && (cpuChosen(c) || new File(home, "no-gpu").exists());
+        Device d = Device.current(c);
+        return d == Device.PHONE_18 || (d != Device.VISION && (cpuChosen(c) || new File(home, "no-gpu").exists()));
     }
 
     static final class Launch {
@@ -243,7 +244,7 @@ final class Gpu {
      */
     static Launch start(Context c, File home, PhoneDisplay display, PhoneDisplay lighter,
             boolean autoQuality, boolean enableCamera, Runnable beforeOptions) {
-        if (!supportsHost()) return Launch.NONE;
+        if (!supportsHost() || Device.current(c) == Device.PHONE_18) return Launch.NONE;
         String libs = c.getApplicationInfo().nativeLibraryDir;
         File host = new File(libs, HOST);
         if (!host.exists() || new File(home, "no-gpu").exists()) return Launch.NONE;
