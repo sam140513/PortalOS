@@ -741,7 +741,7 @@ class PortalHubActivity : ScreenActivity() {
 
     @Composable
     private fun settingsSections(active: Device, q: String, overlay: Overlay): List<Section> {
-        val aksFile = File(Kernel.home(this), "aks.passcode")
+        val hasAksPin = remember(revision, active) { AksPasscode.exists(this, active) }
 
         val all = listOf(
             Section(
@@ -755,6 +755,23 @@ class PortalHubActivity : ScreenActivity() {
                         onClick = { openSettingsPage("DEVICE") },
                     ))
                     add(RowItem(
+                        "iOS Software Passcode",
+                        if (hasAksPin) "Enabled for ${active.system} ${active.version} · tap to change, test, or reset"
+                        else "Not set · tap to configure software-only PIN (no SEP/Face ID)",
+                        Tile(Signs.Shield, if (hasAksPin) Hue.Green else Hue.Orange),
+                        mark = Mark.NEXT,
+                        onClick = {
+                            TargetOsPicker.pick(
+                                this@PortalHubActivity,
+                                "Configure software passcode for which iOS?",
+                                forIpa = false,
+                                onPicked = { target ->
+                                    AksPasscode.showManageDialog(this@PortalHubActivity, target) { changed() }
+                                },
+                            )
+                        },
+                    ))
+                    add(RowItem(
                         "Remove iOS / Free Storage",
                         "Delete an installed system, its apps, and data",
                         Tile(Signs.Trash, Hue.Red),
@@ -762,26 +779,6 @@ class PortalHubActivity : ScreenActivity() {
                         mark = Mark.NEXT,
                         onClick = { confirmRemovePicker(overlay) },
                     ))
-                    if (aksFile.exists()) {
-                        add(RowItem(
-                            "Reset iOS Software Passcode",
-                            "Clears stored PIN back to unlocked on next boot",
-                            Tile(Signs.Shield, Hue.Orange),
-                            action = true,
-                            onClick = {
-                                overlay.alert(
-                                    "Reset iOS Software Passcode?",
-                                    "This deletes aks.passcode outside the iOS Data volume so iOS boots unlocked without a passcode.",
-                                    AlertButton(getString(android.R.string.cancel)),
-                                    AlertButton("Reset", danger = true) {
-                                        aksFile.delete()
-                                        changed()
-                                        Toast.makeText(this@PortalHubActivity, "Passcode cleared", Toast.LENGTH_SHORT).show()
-                                    },
-                                )
-                            },
-                        ))
-                    }
                 },
             ),
             Section(

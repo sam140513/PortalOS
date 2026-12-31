@@ -251,22 +251,22 @@ class DisplayActivity : ScreenActivity() {
                 },
             ),
         ))
-        val aksPasscodeFile = java.io.File(Kernel.home(c), "aks.passcode")
-        if (aksPasscodeFile.exists()) {
-            add(Section(
-                footer = "Software AppleKeyStore passcode file is present outside the iOS Data volume. Removing it resets iOS back to unlocked/no-passcode on next boot.",
-                items = listOf(
-                    com.custom.myoslauncher.ui.RowItem(
-                        "Reset iOS Software Passcode",
-                        danger = true,
-                        action = true,
-                    ) {
-                        aksPasscodeFile.delete()
-                        changed()
-                    },
-                ),
-            ))
-        }
+        val activeDevice = Device.current(c)
+        val hasAksPin = AksPasscode.exists(c, activeDevice)
+        add(Section(
+            footer = "Software-only AppleKeyStore PIN stored outside iOS in aks.passcode (PBKDF2-HMAC-SHA512). " +
+                "Does NOT provide Apple SEP hardware isolation or Face ID; removing it resets iOS back to unlocked on next boot.",
+            items = listOf(
+                com.custom.myoslauncher.ui.RowItem(
+                    "iOS Software Passcode",
+                    if (hasAksPin) "Enabled for ${activeDevice.system} ${activeDevice.version} · change, test, or remove"
+                    else "Not set · tap to set a 4–12 digit software PIN",
+                    mark = com.custom.myoslauncher.ui.Mark.NEXT,
+                ) {
+                    AksPasscode.showManageDialog(c, activeDevice) { changed() }
+                },
+            ),
+        ))
     }
 
     /** What Auto makes of this screen: on the CPU at 2x, whatever the quality above says (Kernel.boot). */
