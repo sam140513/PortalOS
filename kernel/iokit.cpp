@@ -4074,6 +4074,23 @@ struct HidDigitizerEventData {  // IOHIDDigitizerEventData, 160 bytes
 };
 static_assert(sizeof(HidDigitizerEventData) == 160);
 
+// iOS 18 (Darwin 24, 22H124) IOHIDDigitizerEventData: 104 bytes with 16.16 fixed-point coordinates.
+struct HidDigitizerEventData18 {
+  uint32_t size, type, options;
+  uint8_t depth, reserved[3];
+  int32_t x, y, z;  // 16.16 fixed-point across 0..1
+  uint32_t transducer_index, transducer_type, identity, event_mask, child_event_mask, button_mask;
+  int32_t tip_pressure, barrel_pressure, twist;
+  uint32_t orientation_type;
+  int32_t quality, density, irregularity, major_radius, minor_radius, accuracy;
+  uint32_t generation, will_update_mask, did_update_mask;
+};
+static_assert(sizeof(HidDigitizerEventData18) == 104);
+
+static inline int32_t to_fixed16(double v) {
+  return static_cast<int32_t>(v * 65536.0);
+}
+
 struct HidKeyboardEventData {  // IOHIDKeyboardEventData, 32 bytes
   uint32_t size, type, options;
   uint8_t depth, reserved[3];
@@ -4211,6 +4228,46 @@ void touch_from_host(HidService& d, uint32_t finger, uint32_t phase, float x, fl
   q[0].h = head;
   q[0].e = hand;
   for (uint32_t k = 0; k < n; ++k) q[k].h.event_count = n;
+  if (identity::ios18()) {
+    struct Element18 {
+      HidEventHeader h;
+      HidDigitizerEventData18 e;
+    } __attribute__((packed));
+    Element18 q18[6] = {};
+    for (uint32_t k = 0; k < n; ++k) {
+      q18[k].h = q[k].h;
+      const auto& s = q[k].e;
+      auto& d18 = q18[k].e;
+      d18.size = sizeof d18;
+      d18.type = s.type;
+      d18.options = s.options;
+      d18.depth = s.depth;
+      d18.x = to_fixed16(s.x);
+      d18.y = to_fixed16(s.y);
+      d18.z = to_fixed16(s.z);
+      d18.transducer_index = s.transducer_index;
+      d18.transducer_type = s.transducer_type;
+      d18.identity = s.identity;
+      d18.event_mask = s.event_mask;
+      d18.child_event_mask = s.child_event_mask;
+      d18.button_mask = s.button_mask;
+      d18.tip_pressure = to_fixed16(s.tip_pressure);
+      d18.barrel_pressure = to_fixed16(s.barrel_pressure);
+      d18.twist = to_fixed16(s.twist);
+      d18.orientation_type = s.orientation_type;
+      d18.quality = to_fixed16(s.quality);
+      d18.density = to_fixed16(s.density);
+      d18.irregularity = to_fixed16(s.irregularity);
+      d18.major_radius = to_fixed16(s.major_radius);
+      d18.minor_radius = to_fixed16(s.minor_radius);
+      d18.accuracy = to_fixed16(s.accuracy);
+      d18.generation = s.generation;
+      d18.will_update_mask = s.will_update_mask;
+      d18.did_update_mask = s.did_update_mask;
+    }
+    hid_enqueue(d, q18, n * static_cast<uint32_t>(sizeof(Element18)));
+    return;
+  }
   hid_enqueue(d, q, n * static_cast<uint32_t>(sizeof(Element)));
 }
 

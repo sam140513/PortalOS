@@ -182,5 +182,6 @@ bool vision() { get(); return strcmp(g_root_machine, "RealityDevice14,1") == 0; 
 bool mac() { get(); return strncmp(g_root_machine, "Mac", 3) == 0; }
 
 bool ios() { return phone() || strncmp(g_root_machine, "iPad", 4) == 0; }
+bool ios18() { return ios() && strncmp(get().os_version, "18.", 3) == 0; }
 
 }  // namespace idroid::identity

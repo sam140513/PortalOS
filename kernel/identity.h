@@ -48,5 +48,7 @@ bool mac();
 // Whether the root's system is iOS, a phone's or an iPad's (iPadOS): what the two have in
 // common and a watch's has not (launchd's personas).
 bool ios();
+// Whether the root's system is iOS 18 (Darwin 24, e.g. 22H124).
+bool ios18();
 
 }  // namespace idroid::identity

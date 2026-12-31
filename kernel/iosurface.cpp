@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "iosurface.h"
+#include "identity.h"
 
 #include <mutex>
 #include <new>
@@ -1574,9 +1575,13 @@ void set_bulk_attachments(uint8_t* at, const uint8_t* from, uint64_t have, uint6
 }
 
 // The same in the state page of surface id, where every client reads them.
+static uint64_t bulk_offset() { return identity::ios18() ? 0x30 : kStBulk; }
+static uint64_t bulk_size() { return identity::ios18() ? 0x74 : kBulkAttachments; }
+
 static int32_t change_bulk_attachments(uint32_t id, const uint8_t* from, uint64_t have, uint64_t changed) {
-  if (have > kBulkAttachments) return kIOReturnBadArgument;
-  const bool seed_empty_dict = from && changed && have >= kBulkAttachments;
+  const uint64_t max_bulk = bulk_size();
+  if (have > max_bulk) return kIOReturnBadArgument;
+  const bool seed_empty_dict = from && changed && have >= max_bulk;
   // Pin both the global surface and the local state mapping before taking kv_lock_for(id)
   // so a concurrent detach or final trap(5) cannot unmap or recycle its backing RAM while
   // waiting for the stripe or mutating metadata, and so unpin_local/drop_global never run
@@ -1586,7 +1591,7 @@ static int32_t change_bulk_attachments(uint32_t id, const uint8_t* from, uint64_
   std::optional<shm::Hold> kh;
   if (seed_empty_dict) kh.emplace(kv_lock_for(id));
   shm::Hold h(g->lock);  // two processes changing different ones
-  set_bulk_attachments(reinterpret_cast<uint8_t*>(pin.state_addr + kStBulk), from, have, changed);
+  set_bulk_attachments(reinterpret_cast<uint8_t*>(pin.state_addr + bulk_offset()), from, have, changed);
   // QuartzCore calls IOSurfaceCopyAllValues on surfaces with bulk attachments and passes the
   // result directly to CFDictionaryGetValue; IOSurfaceClientCopyAllValues returns NULL if
   // kStAttachSize is 0. Expose an empty dict (8B OSSerializeBinary) until KV entries exist.
@@ -1840,15 +1845,18 @@ int32_t method(uint32_t selector, const std::vector<uint64_t>& in, const std::st
       return 0;
     }
     case 27: {  // set bulk attachments
-      // IOSurface.framework's argument (IOSurfaceClientSetBulkAttachments): the attachments, how
-      // many of their bytes the caller has at 0x88, which of them changed at 0x90, the surface at
-      // 0x98. There is no call to read them: every client does so in the state page.
-      if (struct_in.size() < 0xa0) return kIOReturnBadArgument;
+      // IOSurface.framework's argument (IOSurfaceClientSetBulkAttachments):
+      // iOS 27.x (24B156): have at 0x88, changed at 0x90, surface id at 0x98 (size >= 0xa0).
+      // iOS 18.x (22H124): have at 0x78, changed at 0x80, surface id at 0x88 (size >= 0x90).
+      const bool d24 = identity::ios18();
+      const size_t min_sz = d24 ? 0x90 : 0xa0;
+      const size_t off_have = d24 ? 0x78 : 0x88;
+      if (struct_in.size() < min_sz) return kIOReturnBadArgument;
       uint64_t have, changed;
       uint32_t id;
-      memcpy(&have, struct_in.data() + 0x88, 8);
-      memcpy(&changed, struct_in.data() + 0x90, 8);
-      memcpy(&id, struct_in.data() + 0x98, 4);
+      memcpy(&have, struct_in.data() + off_have, 8);
+      memcpy(&changed, struct_in.data() + off_have + 8, 8);
+      memcpy(&id, struct_in.data() + off_have + 16, 4);
       return change_bulk_attachments(id, reinterpret_cast<const uint8_t*>(struct_in.data()), have, changed);
     }
     // IOSurfaceClientQueryTransactionList on iOS 24B156.
@@ -1950,9 +1958,9 @@ uint64_t trap(uint32_t index, const uint64_t* p) {
       // (kCMSampleBufferError_InvalidMediaFormat). Clearing bytes 58..60 lets CoreVideo
       // repopulate the decoded frame's colorimetry while keeping bytes 56, 61..63, 92..99,
       // 100 (non-premultiplied alpha), and KV attachments intact.
-      return static_cast<uint32_t>(change_bulk_attachments(id, nullptr, kBulkAttachments, 0xe0));
+      return static_cast<uint32_t>(change_bulk_attachments(id, nullptr, bulk_size(), 0xe0));
     case 9:  // remove bulk attachments (id, which: the mask of method 27)
-      return static_cast<uint32_t>(change_bulk_attachments(id, nullptr, kBulkAttachments, p[1]));
+      return static_cast<uint32_t>(change_bulk_attachments(id, nullptr, bulk_size(), p[1]));
     default:
       ILOG(kMissing, "IOSurface trap %u", index);
       return static_cast<uint32_t>(kIOReturnUnsupported);
