@@ -197,7 +197,7 @@ enum Device {
 
     /** Whether the device accepts IPA app installs through idroid-installd. */
     boolean supportsIpa() {
-        return (ios() && this != PHONE_18) || this == TV;
+        return ios() || this == TV;
     }
 
     /** Whether Android's Wi-Fi state feeds this guest's Wi-Fi UI (iOS wifid, macOS airportd). */
