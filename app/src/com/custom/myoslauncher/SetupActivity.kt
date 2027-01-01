@@ -136,7 +136,6 @@ class SetupActivity : ScreenActivity() {
         } else step = when {
             s.cleaning && !firmware -> Step.CHECK
             s.running || firmware -> Step.FIRMWARE
-            s.hasFirmware && s.phantom == Setup.Phantom.ON -> Step.BACKGROUND
             bootRefused() -> Step.CHECK
             Setup.needsMacGuide(this) -> Step.READY
             else -> Step.WELCOME
@@ -905,24 +904,7 @@ class SetupActivity : ScreenActivity() {
 
     private fun background(): GuidePage {
         val s = seen
-        val limited = s.phantom == Setup.Phantom.ON
-        val way = PhantomGuide.of(limited, s.developerOptions, Build.VERSION.SDK_INT)
-        val limit = RowItem(
-            getString(R.string.phantom_item),
-            getString(
-                when (s.phantom) {
-                    Setup.Phantom.NONE -> R.string.phantom_not_needed
-                    Setup.Phantom.OFF -> R.string.phantom_off
-                    Setup.Phantom.ADB -> R.string.phantom_adb_confirmed
-                    Setup.Phantom.ON -> R.string.phantom_on
-                },
-            ),
-            icon = Tile(Signs.Processes, Hue.Orange), mark = if (limited) Mark.WARNING else Mark.OK,
-        )
         val allow = { Setup.requestBatteryUnrestricted(this) }
-        val developer = {
-            open(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, "disable_phantom_process_monitor")
-        }
         val battery = RowItem(
             getString(R.string.battery_item), words(if (s.battery) R.string.battery_off else R.string.battery_on),
             icon = Tile(Signs.Battery, Hue.Green), mark = if (s.battery) Mark.OK else Mark.WARNING,
@@ -930,21 +912,7 @@ class SetupActivity : ScreenActivity() {
         )
         val maker = Build.MANUFACTURER.lowercase(Locale.ROOT)
         val vendor = getString(R.string.vendor_hint).takeIf { STRICT_MAKERS.any { it in maker } }
-        val withComputer = way.commands(commands)
-        val sections = if (!limited) listOf(Section(listOf(limit, battery), footer = vendor)) else listOfNotNull(
-            Section(
-                listOfNotNull(
-                    limit,
-                    CustomItem("") { Steps(way) }.takeIf { way.steps() },
-                    RowItem(getString(R.string.phantom_step_skip), action = true, onClick = developer)
-                        .takeIf { way.showStep1() },
-                    RowItem(getString(R.string.phantom_other_way), action = true) { commands = true }
-                        .takeIf { !withComputer },
-                ),
-            ),
-            computer(way, maker).takeIf { withComputer },
-            Section(listOf(battery), footer = vendor),
-        )
+        val sections = listOf(Section(listOf(battery), footer = vendor))
         val skip = GuideAction(getString(R.string.battery_skip_confirm)) {
             overlay.alert(
                 getString(R.string.battery_warn_title), words(R.string.battery_warn_body),
@@ -953,20 +921,13 @@ class SetupActivity : ScreenActivity() {
             )
         }
         val (action, other) = when {
-            way.showStep1() -> GuideAction(getString(R.string.phantom_open_about)) {
-                open(Settings.ACTION_DEVICE_INFO_SETTINGS, "build_number")
-            } to null
-            way.steps() -> GuideAction(getString(R.string.phantom_open_devoptions), onClick = developer) to null
-            limited -> GuideAction(getString(if (copied == ADB) R.string.phantom_copied else R.string.phantom_copy)) {
-                copy(ADB, Setup.PHANTOM_ADB_COMMANDS)
-            } to null
             BatteryPrompt.confirmSetupSkip(s.battery) ->
                 GuideAction(getString(R.string.battery_allow), onClick = allow) to skip
             else -> next(Step.FIRMWARE) to null
         }
         return page(
-            words(R.string.background_title), words(R.string.background_body).takeIf { limited }, sections, action, other,
-        ) { if (limited) HeroTile(Signs.Processes, Hue.Orange) else HeroTile(Signs.Battery, Hue.Green) }
+            words(R.string.background_title), null, sections, action, other,
+        ) { HeroTile(Signs.Battery, Hue.Green) }
     }
 
     /**
