@@ -30,7 +30,7 @@
 namespace idroid::isa_compat {
 namespace {
 
-bool g_jscvt, g_address_pac, g_generic_pac, g_rcpc, g_rcpc2, g_sha3, g_sha512, g_dit, g_sb, g_frintts, g_lse;
+bool g_jscvt, g_address_pac, g_generic_pac, g_rcpc, g_rcpc2, g_sha3, g_sha512, g_dit, g_sb, g_frintts, g_lse, g_crc32, g_flagm;
 std::atomic<bool> g_cntpct{false};
 bool g_pacga_stubs = true;
 bool g_soft_pacga = false;
@@ -550,6 +550,58 @@ bool lse_atomic(mcontext_t& m, uint32_t insn) {
   return false;
 }
 
+// Optional ARMv8.0 CRC32/CRC32C (used heavily by APFS/newfs_apfs) and ARMv8.4 FlagM fallbacks.
+bool crc32(mcontext_t& m, uint32_t insn) {
+  const bool sf = (insn >> 31) != 0;
+  const unsigned sz = (insn >> 10) & 3u;
+  if (sf ? (sz != 3u) : (sz == 3u)) return false;
+  const bool castagnoli = (insn & (1u << 12)) != 0;
+  const unsigned rm = (insn >> 16) & 31u;
+  const unsigned rn = (insn >> 5) & 31u;
+  const unsigned rd = insn & 31u;
+  uint32_t crc = rn == 31u ? 0u : static_cast<uint32_t>(m.regs[rn]);
+  const uint64_t val = rm == 31u ? 0ull : m.regs[rm];
+  const unsigned nbytes = 1u << sz;
+  const uint32_t poly = castagnoli ? 0x82f63b78u : 0xedb88320u;
+  for (unsigned b = 0; b < nbytes; ++b) {
+    crc ^= static_cast<uint32_t>((val >> (8u * b)) & 0xffu);
+    for (int i = 0; i < 8; ++i) crc = (crc & 1u) ? ((crc >> 1) ^ poly) : (crc >> 1);
+  }
+  if (rd != 31u) m.regs[rd] = crc;
+  m.pc += 4;
+  return true;
+}
+
+bool flagm(mcontext_t& m, uint32_t insn) {
+  if (insn == 0xd500401fu) {  // CFINV
+    m.pstate ^= 1ull << 29;
+    m.pc += 4;
+    return true;
+  }
+  if ((insn & 0xffffbc1fu) == 0x3a00080du) {  // SETF8 / SETF16
+    const bool is16 = (insn & (1u << 14)) != 0;
+    const unsigned rn = (insn >> 5) & 31u;
+    const uint32_t v = rn == 31u ? 0u : static_cast<uint32_t>(m.regs[rn]);
+    const uint64_t n = is16 ? ((v >> 15) & 1u) : ((v >> 7) & 1u);
+    const uint64_t z = ((is16 ? (v & 0xffffu) : (v & 0xffu)) == 0) ? 1u : 0u;
+    const uint64_t ov = is16 ? (((v >> 16) ^ (v >> 15)) & 1u) : (((v >> 8) ^ (v >> 7)) & 1u);
+    m.pstate = (m.pstate & ~0xd0000000ull) | (n << 31) | (z << 30) | (ov << 28);
+    m.pc += 4;
+    return true;
+  }
+  if ((insn & 0xffe07c10u) == 0xba000400u) {  // RMIF
+    const unsigned rn = (insn >> 5) & 31u;
+    const int shift = static_cast<int>((insn >> 15) & 63u);
+    const uint64_t mask = insn & 0xfu;
+    const uint64_t val = rn == 31u ? 0ull : m.regs[rn];
+    const uint64_t nzcv = std::rotr(val, shift) & 0xfu;
+    m.pstate = (m.pstate & ~(mask << 28)) | ((nzcv & mask) << 28);
+    m.pc += 4;
+    return true;
+  }
+  return false;
+}
+
 }  // namespace
 
 bool emulates_address_pac() { return g_address_pac; }
@@ -572,14 +624,20 @@ void init() {
   g_sb = !(hwcap & HWCAP_SB);
   g_frintts = !(getauxval(AT_HWCAP2) & HWCAP2_FRINT);
   g_lse = !(hwcap & HWCAP_ATOMICS);
+  g_crc32 = !(hwcap & HWCAP_CRC32);
+#ifdef HWCAP_FLAGM
+  g_flagm = !(hwcap & HWCAP_FLAGM);
+#else
+  g_flagm = !(hwcap & (1ul << 27));
+#endif
   // (also where the processor has PACGA: the shared cache may ask for it all the same, see emulate())
   if (getrandom(g_generic_key.data(), sizeof g_generic_key, 0) != sizeof g_generic_key)
     fatal("cannot initialize software PACGA key");
-  if (g_jscvt || g_address_pac || g_generic_pac || g_rcpc || g_rcpc2 || g_sha3 || g_sha512 || g_dit || g_sb || g_frintts || g_lse)
-    ILOG(kLoad, "software ARM64 instructions:%s%s%s%s%s%s%s%s%s%s%s", g_jscvt ? " JSCVT" : "",
+  if (g_jscvt || g_address_pac || g_generic_pac || g_rcpc || g_rcpc2 || g_sha3 || g_sha512 || g_dit || g_sb || g_frintts || g_lse || g_crc32 || g_flagm)
+    ILOG(kLoad, "software ARM64 instructions:%s%s%s%s%s%s%s%s%s%s%s%s%s", g_jscvt ? " JSCVT" : "",
          g_address_pac ? " address PAuth" : "", g_generic_pac ? " PACGA" : "",
          g_rcpc ? " RCpc" : "", g_rcpc2 ? " RCpc2" : "", g_sha3 ? " SHA3" : "", g_sha512 ? " SHA512" : "", g_dit ? " DIT" : "", g_sb ? " SB" : "",
-         g_frintts ? " FRINTTS" : "", g_lse ? " LSE(experimental)" : "");
+         g_frintts ? " FRINTTS" : "", g_lse ? " LSE(experimental)" : "", g_crc32 ? " CRC32" : "", g_flagm ? " FlagM" : "");
 }
 
 // The host lets a guest read these counters only where its kernel enables them at EL0 (CNTKCTL_EL1),
@@ -668,6 +726,8 @@ bool emulate(ucontext_t* uc) {
   if (g_frintts && (insn & 0xffbe7c00u) == 0x1e284000u)  // FRINT{32,64}{Z,X} Sd/Dd
     return frintts(m, insn);
   if (g_lse && lse_atomic(m, insn)) return true;
+  if (g_crc32 && (insn & 0x7fe0e000u) == 0x1ac04000u && crc32(m, insn)) return true;
+  if (g_flagm && flagm(m, insn)) return true;
   if (!g_jscvt && !g_address_pac && !g_generic_pac && !g_rcpc && !g_rcpc2 && !g_sha3 && !g_sha512) return false;
   if (plain_forms::plain_form(insn, lacks()) && rewrite_page(m.pc)) return true;
   if (g_jscvt && (insn & 0xfffffc00u) == 0x1e7e0000u)
@@ -690,6 +750,58 @@ bool emulate(ucontext_t* uc) {
     return rcpc2(m, insn);
   if (g_address_pac && address_pac(m, insn)) return true;
   return rewritten_meanwhile(m.pc);
+}
+
+// Optional ARMv8.0 CRC32/CRC32C (used heavily by APFS/newfs_apfs) and ARMv8.4 FlagM fallbacks.
+bool crc32(mcontext_t& m, uint32_t insn) {
+  const bool sf = (insn >> 31) != 0;
+  const unsigned sz = (insn >> 10) & 3u;
+  if (sf ? (sz != 3u) : (sz == 3u)) return false;
+  const bool castagnoli = (insn & (1u << 12)) != 0;
+  const unsigned rm = (insn >> 16) & 31u;
+  const unsigned rn = (insn >> 5) & 31u;
+  const unsigned rd = insn & 31u;
+  uint32_t crc = rn == 31u ? 0u : static_cast<uint32_t>(m.regs[rn]);
+  const uint64_t val = rm == 31u ? 0ull : m.regs[rm];
+  const unsigned nbytes = 1u << sz;
+  const uint32_t poly = castagnoli ? 0x82f63b78u : 0xedb88320u;
+  for (unsigned b = 0; b < nbytes; ++b) {
+    crc ^= static_cast<uint32_t>((val >> (8u * b)) & 0xffu);
+    for (int i = 0; i < 8; ++i) crc = (crc & 1u) ? ((crc >> 1) ^ poly) : (crc >> 1);
+  }
+  if (rd != 31u) m.regs[rd] = crc;
+  m.pc += 4;
+  return true;
+}
+
+bool flagm(mcontext_t& m, uint32_t insn) {
+  if (insn == 0xd500401fu) {  // CFINV
+    m.pstate ^= 1ull << 29;
+    m.pc += 4;
+    return true;
+  }
+  if ((insn & 0xffffbc1fu) == 0x3a00080du) {  // SETF8 / SETF16
+    const bool is16 = (insn & (1u << 14)) != 0;
+    const unsigned rn = (insn >> 5) & 31u;
+    const uint32_t v = rn == 31u ? 0u : static_cast<uint32_t>(m.regs[rn]);
+    const uint64_t n = is16 ? ((v >> 15) & 1u) : ((v >> 7) & 1u);
+    const uint64_t z = ((is16 ? (v & 0xffffu) : (v & 0xffu)) == 0) ? 1u : 0u;
+    const uint64_t ov = is16 ? (((v >> 16) ^ (v >> 15)) & 1u) : (((v >> 8) ^ (v >> 7)) & 1u);
+    m.pstate = (m.pstate & ~0xd0000000ull) | (n << 31) | (z << 30) | (ov << 28);
+    m.pc += 4;
+    return true;
+  }
+  if ((insn & 0xffe07c10u) == 0xba000400u) {  // RMIF
+    const unsigned rn = (insn >> 5) & 31u;
+    const int shift = static_cast<int>((insn >> 15) & 63u);
+    const uint64_t mask = insn & 0xfu;
+    const uint64_t val = rn == 31u ? 0ull : m.regs[rn];
+    const uint64_t nzcv = std::rotr(val, shift) & 0xfu;
+    m.pstate = (m.pstate & ~(mask << 28)) | ((nzcv & mask) << 28);
+    m.pc += 4;
+    return true;
+  }
+  return false;
 }
 
 }  // namespace idroid::isa_compat

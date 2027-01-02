@@ -657,9 +657,29 @@ func makeDisk(root, ikernel string) error {
 	os.RemoveAll(scratch)
 	if checkDiskHeader(image) != nil {
 		os.Remove(image)
-		return fmt.Errorf("newfs_apfs did not format disk0s1 (%v): %s", err, lastLines(out, 10))
+		return fmt.Errorf("newfs_apfs did not format disk0s1 (%v): %s", err, crashSummary(out))
 	}
 	return nil
+}
+
+// crashSummary keeps the faulting pc/insn/frame 0 lines that lastLines(out, 10) drops
+// behind a long stack trace, formatted on one line so FirmwareInstall shows them verbatim.
+func crashSummary(out []byte) string {
+	lines := bytes.Split(bytes.TrimSpace(out), []byte("\n"))
+	var picked []string
+	for _, raw := range lines {
+		s := strings.TrimSpace(string(raw))
+		if strings.HasPrefix(s, "ikernel: guest ") ||
+			strings.HasPrefix(s, "insn ") ||
+			strings.HasPrefix(s, "frame  0 ") ||
+			strings.HasPrefix(s, "frame 0 ") {
+			picked = append(picked, s)
+		}
+	}
+	if len(picked) > 0 {
+		return strings.Join(picked, " | ")
+	}
+	return lastLines(out, 10)
 }
 
 func checkDiskHeader(image string) error {
