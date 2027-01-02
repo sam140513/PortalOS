@@ -462,8 +462,8 @@ bool lse_atomic(mcontext_t& m, uint32_t insn) {
     m.pc += 4;
     return true;
   }
-  // Compare-and-swap: CAS/CASA/CASL/CASAL (B/H/W/X)
-  if ((insn & 0x3fe07c00u) == 0x08a07c00u) {
+  // Compare-and-swap: CAS/CASA/CASL/CASAL (B/H/W/X) — bit 22 (L/acquire) must be masked out.
+  if ((insn & 0x3fa07c00u) == 0x08a07c00u) {
     const unsigned size = insn >> 30;
     const size_t bytes = size_t{1} << size;
     const bool acquire = (insn & (1u << 22)) != 0;
@@ -489,8 +489,8 @@ bool lse_atomic(mcontext_t& m, uint32_t insn) {
     m.pc += 4;
     return true;
   }
-  // Compare-and-swap pair: CASP/CASPA/CASPL/CASPAL (W pair = 8B, X pair = 16B)
-  if ((insn & 0xbfe07c00u) == 0x08207c00u) {
+  // Compare-and-swap pair: CASP/CASPA/CASPL/CASPAL (W pair = 8B, X pair = 16B) — mask bit 22 (L).
+  if ((insn & 0xbfa07c00u) == 0x08207c00u) {
     const bool wide = (insn & (1u << 30)) != 0;
     const size_t bytes = wide ? 16u : 8u;
     const bool acquire = (insn & (1u << 22)) != 0;
