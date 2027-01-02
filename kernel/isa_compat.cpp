@@ -16,6 +16,7 @@
 #include <cerrno>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <new>
 
 #include "loader.h"
@@ -30,7 +31,7 @@
 namespace idroid::isa_compat {
 namespace {
 
-bool g_jscvt, g_address_pac, g_generic_pac, g_rcpc, g_rcpc2, g_sha3, g_sha512, g_dit, g_sb, g_frintts, g_lse, g_crc32, g_flagm;
+bool g_jscvt, g_address_pac, g_generic_pac, g_rcpc, g_rcpc2, g_sha3, g_sha512, g_dit, g_sb, g_frintts, g_lse, g_crc32, g_flagm, g_fphp;
 std::atomic<bool> g_cntpct{false};
 bool g_pacga_stubs = true;
 bool g_soft_pacga = false;
@@ -462,7 +463,7 @@ bool lse_atomic(mcontext_t& m, uint32_t insn) {
     m.pc += 4;
     return true;
   }
-  // Compare-and-swap: CAS/CASA/CASL/CASAL (B/H/W/X) — bit 22 (L/acquire) must be masked out.
+  // Compare-and-swap: CAS/CASA/CASL/CASAL (B/H/W/X) â€” bit 22 (L/acquire) must be masked out.
   if ((insn & 0x3fa07c00u) == 0x08a07c00u) {
     const unsigned size = insn >> 30;
     const size_t bytes = size_t{1} << size;
@@ -489,7 +490,7 @@ bool lse_atomic(mcontext_t& m, uint32_t insn) {
     m.pc += 4;
     return true;
   }
-  // Compare-and-swap pair: CASP/CASPA/CASPL/CASPAL (W pair = 8B, X pair = 16B) — mask bit 22 (L).
+  // Compare-and-swap pair: CASP/CASPA/CASPL/CASPAL (W pair = 8B, X pair = 16B) â€” mask bit 22 (L).
   if ((insn & 0xbfa07c00u) == 0x08207c00u) {
     const bool wide = (insn & (1u << 30)) != 0;
     const size_t bytes = wide ? 16u : 8u;
@@ -602,6 +603,281 @@ bool flagm(mcontext_t& m, uint32_t insn) {
   return false;
 }
 
+// Clean-room IEEE-754 half-precision (FEAT_FP16 / HWCAP_FPHP) scalar emulation for ARMv8.0 CPUs
+// such as Snapdragon 685 / SM6225 (Cortex-A73/A53), where backboardd and audiomxd trap on FMOV H.
+// Pure integer/float helpers ensure ikernel itself emits zero host FP16 instructions.
+float fp16_to_f32(uint16_t h) {
+  const uint32_t sign = static_cast<uint32_t>(h & 0x8000u) << 16;
+  const uint32_t exp = (h >> 10) & 0x1fu;
+  const uint32_t frac = h & 0x03ffu;
+  uint32_t bits = 0;
+  if (exp == 0) {
+    if (frac == 0) {
+      bits = sign;
+    } else {
+      uint32_t e = 127 - 14;
+      uint32_t m = frac;
+      while ((m & 0x0400u) == 0) { m <<= 1; --e; }
+      m &= 0x03ffu;
+      bits = sign | (e << 23) | (m << 13);
+    }
+  } else if (exp == 31) {
+    bits = sign | 0x7f800000u | (frac ? (frac << 13) | 0x00400000u : 0u);
+  } else {
+    bits = sign | ((exp + (127 - 15)) << 23) | (frac << 13);
+  }
+  float f;
+  memcpy(&f, &bits, sizeof f);
+  return f;
+}
+
+uint16_t f32_to_fp16(float f) {
+  uint32_t bits;
+  memcpy(&bits, &f, sizeof bits);
+  const uint16_t sign = static_cast<uint16_t>((bits >> 16) & 0x8000u);
+  const int32_t exp = static_cast<int32_t>((bits >> 23) & 0xffu) - 127 + 15;
+  const uint32_t frac = bits & 0x007fffffu;
+  if ((bits & 0x7f800000u) == 0x7f800000u) {
+    return static_cast<uint16_t>(sign | 0x7c00u | (frac ? 0x0200u : 0u));
+  }
+  if (exp >= 31) return static_cast<uint16_t>(sign | 0x7c00u);
+  if (exp <= 0) {
+    if (exp < -10) return sign;
+    const uint32_t m = (frac | 0x00800000u) >> (1 - exp);
+    const uint32_t rem = (frac | 0x00800000u) & ((1u << (1 - exp)) - 1u);
+    uint32_t h_m = m >> 13;
+    const uint32_t round_bit = (m >> 12) & 1u;
+    const uint32_t sticky = ((m & 0x0fffu) != 0 || rem != 0) ? 1u : 0u;
+    if (round_bit && (sticky || (h_m & 1u))) ++h_m;
+    return static_cast<uint16_t>(sign | h_m);
+  }
+  uint32_t h_m = frac >> 13;
+  const uint32_t round_bit = (frac >> 12) & 1u;
+  const uint32_t sticky = (frac & 0x0fffu) != 0 ? 1u : 0u;
+  if (round_bit && (sticky || (h_m & 1u))) {
+    ++h_m;
+    if (h_m == 0x0400u) {
+      h_m = 0;
+      const int32_t ne = exp + 1;
+      if (ne >= 31) return static_cast<uint16_t>(sign | 0x7c00u);
+      return static_cast<uint16_t>(sign | (static_cast<uint32_t>(ne) << 10));
+    }
+  }
+  return static_cast<uint16_t>(sign | (static_cast<uint32_t>(exp) << 10) | h_m);
+}
+
+uint16_t read_h(const fpsimd_context* fp, unsigned reg) {
+  uint16_t v;
+  memcpy(&v, &fp->vregs[reg], sizeof v);
+  return v;
+}
+
+void write_h(fpsimd_context* fp, unsigned reg, uint16_t v) {
+  const __uint128_t z = v;
+  memcpy(&fp->vregs[reg], &z, sizeof z);
+}
+
+bool cond_holds(uint64_t pstate, unsigned cond) {
+  const bool n = (pstate >> 31) & 1u;
+  const bool z = (pstate >> 30) & 1u;
+  const bool c = (pstate >> 29) & 1u;
+  const bool v = (pstate >> 28) & 1u;
+  bool r = false;
+  switch (cond >> 1) {
+    case 0: r = z; break;
+    case 1: r = c; break;
+    case 2: r = n; break;
+    case 3: r = v; break;
+    case 4: r = c && !z; break;
+    case 5: r = n == v; break;
+    case 6: r = !z && (n == v); break;
+    case 7: return true;
+  }
+  return (cond & 1u) ? !r : r;
+}
+
+uint64_t fcmp_nzcv(float a, float b) {
+  if (std::isnan(a) || std::isnan(b)) return 0x3ull << 28;
+  if (a == b) return 0x6ull << 28;
+  if (a < b) return 0x8ull << 28;
+  return 0x2ull << 28;
+}
+
+bool fp16_scalar(mcontext_t& m, uint32_t insn) {
+  auto* fp = fp_context(m);
+  if (!fp) return false;
+  const unsigned rd = insn & 31u;
+  const unsigned rn = (insn >> 5) & 31u;
+  const unsigned rm = (insn >> 16) & 31u;
+
+  // FMOV Hd, #imm8 (e.g. 0x1eee1009 = FMOV H9, #1.0; 0x1ee11001 = FMOV H1, #3.0).
+  if ((insn & 0xffe01fe0u) == 0x1ee01000u) {
+    const uint32_t imm8 = (insn >> 13) & 0xffu;
+    const uint16_t sign = static_cast<uint16_t>((imm8 & 0x80u) << 8);
+    const uint16_t exp = static_cast<uint16_t>(((imm8 & 0x40u) ? 0x0cu : 0x10u) | ((imm8 >> 4) & 3u));
+    const uint16_t frac = static_cast<uint16_t>((imm8 & 0x0fu) << 6);
+    write_h(fp, rd, static_cast<uint16_t>(sign | (exp << 10) | frac));
+    m.pc += 4;
+    return true;
+  }
+
+  // 1-source FP16: FMOV, FABS, FNEG, FSQRT, FRINT*. (Skip FCVT to/from S/D opcodes 4,5,7.)
+  if ((insn & 0xffe07c00u) == 0x1ee04000u) {
+    const unsigned opc = (insn >> 15) & 0x3fu;
+    const uint16_t hn = read_h(fp, rn);
+    uint16_t out = 0;
+    if (opc == 0) out = hn;
+    else if (opc == 1) out = static_cast<uint16_t>(hn & 0x7fffu);
+    else if (opc == 2) out = static_cast<uint16_t>(hn ^ 0x8000u);
+    else if (opc == 3) out = f32_to_fp16(std::sqrt(fp16_to_f32(hn)));
+    else if (opc >= 8 && opc <= 15 && opc != 13) {
+      const float v = fp16_to_f32(hn);
+      float r = v;
+      if (opc == 10) r = std::ceil(v);
+      else if (opc == 11) r = std::floor(v);
+      else if (opc == 12) r = std::trunc(v);
+      else if (opc == 14) r = std::round(v);
+      else if (opc == 8) r = std::rint(v);
+      else {
+        static constexpr int kModes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
+        const int saved = fegetround();
+        fesetround(kModes[(fp->fpcr >> 22) & 3]);
+        r = std::nearbyint(v);
+        fesetround(saved);
+      }
+      out = f32_to_fp16(r);
+    } else {
+      return false;
+    }
+    write_h(fp, rd, out);
+    m.pc += 4;
+    return true;
+  }
+
+  // 2-source FP16: FMUL, FDIV, FADD, FSUB, FMAX, FMIN, FMAXNM, FMINNM, FNMUL.
+  if ((insn & 0xffe00c00u) == 0x1ee00800u) {
+    const unsigned opc = (insn >> 12) & 0xfu;
+    const float a = fp16_to_f32(read_h(fp, rn));
+    const float b = fp16_to_f32(read_h(fp, rm));
+    float r = 0.0f;
+    switch (opc) {
+      case 0: r = a * b; break;
+      case 1: r = a / b; break;
+      case 2: r = a + b; break;
+      case 3: r = a - b; break;
+      case 4: r = (std::isnan(a) || std::isnan(b)) ? std::numeric_limits<float>::quiet_NaN() : (a > b ? a : b); break;
+      case 5: r = (std::isnan(a) || std::isnan(b)) ? std::numeric_limits<float>::quiet_NaN() : (a < b ? a : b); break;
+      case 6: r = std::fmax(a, b); break;
+      case 7: r = std::fmin(a, b); break;
+      case 8: r = -(a * b); break;
+      default: return false;
+    }
+    write_h(fp, rd, f32_to_fp16(r));
+    m.pc += 4;
+    return true;
+  }
+
+  // FCMP / FCMPE Hn, Hm|#0.0.
+  if ((insn & 0xffe0fc00u) == 0x1ee02000u) {
+    const bool cmp_zero = (insn & 0x08u) != 0;
+    const float a = fp16_to_f32(read_h(fp, rn));
+    const float b = cmp_zero ? 0.0f : fp16_to_f32(read_h(fp, rm));
+    m.pstate = (m.pstate & ~0xf0000000ull) | fcmp_nzcv(a, b);
+    m.pc += 4;
+    return true;
+  }
+
+  // FCSEL Hd, Hn, Hm, cond.
+  if ((insn & 0xffe00c00u) == 0x1ee00c00u) {
+    const unsigned cond = (insn >> 12) & 0xfu;
+    const uint16_t v = cond_holds(m.pstate, cond) ? read_h(fp, rn) : read_h(fp, rm);
+    write_h(fp, rd, v);
+    m.pc += 4;
+    return true;
+  }
+
+  // FCCMP / FCCMPE Hn, Hm, #nzcv, cond.
+  if ((insn & 0xffe00c00u) == 0x1ee00400u) {
+    const unsigned cond = (insn >> 12) & 0xfu;
+    const uint64_t nzcv = cond_holds(m.pstate, cond)
+                              ? fcmp_nzcv(fp16_to_f32(read_h(fp, rn)), fp16_to_f32(read_h(fp, rm)))
+                              : (static_cast<uint64_t>(insn & 0xfu) << 28);
+    m.pstate = (m.pstate & ~0xf0000000ull) | nzcv;
+    m.pc += 4;
+    return true;
+  }
+
+  // FMADD / FMSUB / FNMADD / FNMSUB Hd, Hn, Hm, Ha.
+  if ((insn & 0xffc00000u) == 0x1fc00000u) {
+    const unsigned ra = (insn >> 10) & 31u;
+    const bool o1 = (insn & (1u << 21)) != 0;
+    const bool o0 = (insn & (1u << 15)) != 0;
+    float a = fp16_to_f32(read_h(fp, rn));
+    const float b = fp16_to_f32(read_h(fp, rm));
+    float c = fp16_to_f32(read_h(fp, ra));
+    if (o1 != o0) a = -a;
+    if (o1) c = -c;
+    write_h(fp, rd, f32_to_fp16(std::fmaf(a, b, c)));
+    m.pc += 4;
+    return true;
+  }
+
+  // FP16 <-> integer conversions and FMOV W/X <-> H.
+  if ((insn & 0x7fe0fc00u) == 0x1ec00000u) {
+    const bool sf = (insn >> 31) != 0;
+    const unsigned rmode = (insn >> 19) & 3u;
+    const unsigned opc = (insn >> 16) & 7u;
+    if (rmode == 0 && opc == 6) {  // FMOV Wd/Xd, Hn
+      if (rd != 31u) m.regs[rd] = read_h(fp, rn);
+      m.pc += 4;
+      return true;
+    }
+    if (rmode == 0 && opc == 7) {  // FMOV Hd, Wn/Xn
+      const uint64_t val = rn == 31u ? 0ull : m.regs[rn];
+      write_h(fp, rd, static_cast<uint16_t>(val & 0xffffu));
+      m.pc += 4;
+      return true;
+    }
+    if (rmode == 0 && (opc == 2 || opc == 3)) {  // SCVTF / UCVTF Hd, Wn/Xn
+      const uint64_t raw = rn == 31u ? 0ull : m.regs[rn];
+      float v = 0.0f;
+      if (opc == 2) v = sf ? static_cast<float>(static_cast<int64_t>(raw)) : static_cast<float>(static_cast<int32_t>(raw));
+      else v = sf ? static_cast<float>(raw) : static_cast<float>(static_cast<uint32_t>(raw));
+      write_h(fp, rd, f32_to_fp16(v));
+      m.pc += 4;
+      return true;
+    }
+    if (opc == 0 || opc == 1 || (rmode == 0 && (opc == 4 || opc == 5))) {  // FCVT{N,P,M,Z,A}{S,U}
+      const bool is_unsigned = (opc & 1u) != 0;
+      float v = fp16_to_f32(read_h(fp, rn));
+      if (std::isnan(v)) v = 0.0f;
+      else if (opc == 4 || opc == 5) v = std::round(v);
+      else if (rmode == 0) v = std::rint(v);
+      else if (rmode == 1) v = std::ceil(v);
+      else if (rmode == 2) v = std::floor(v);
+      else v = std::trunc(v);
+      uint64_t out = 0;
+      if (is_unsigned) {
+        if (v <= 0.0f) out = 0;
+        else if (sf) out = v >= 18446744073709551616.0f ? UINT64_MAX : static_cast<uint64_t>(v);
+        else out = v >= 4294967296.0f ? 0xffffffffull : static_cast<uint32_t>(v);
+      } else if (sf) {
+        if (v >= 9223372036854775808.0f) out = static_cast<uint64_t>(INT64_MAX);
+        else if (v <= -9223372036854775808.0f) out = static_cast<uint64_t>(INT64_MIN);
+        else out = static_cast<uint64_t>(static_cast<int64_t>(v));
+      } else {
+        if (v >= 2147483648.0f) out = static_cast<uint32_t>(INT32_MAX);
+        else if (v <= -2147483648.0f) out = static_cast<uint32_t>(INT32_MIN);
+        else out = static_cast<uint32_t>(static_cast<int32_t>(v));
+      }
+      if (rd != 31u) m.regs[rd] = out;
+      m.pc += 4;
+      return true;
+    }
+  }
+  return false;
+}
+
 }  // namespace
 
 bool emulates_address_pac() { return g_address_pac; }
@@ -630,14 +906,19 @@ void init() {
 #else
   g_flagm = !(hwcap & (1ul << 27));
 #endif
+#ifdef HWCAP_FPHP
+  g_fphp = !(hwcap & HWCAP_FPHP);
+#else
+  g_fphp = !(hwcap & (1ul << 9));
+#endif
   // (also where the processor has PACGA: the shared cache may ask for it all the same, see emulate())
   if (getrandom(g_generic_key.data(), sizeof g_generic_key, 0) != sizeof g_generic_key)
     fatal("cannot initialize software PACGA key");
-  if (g_jscvt || g_address_pac || g_generic_pac || g_rcpc || g_rcpc2 || g_sha3 || g_sha512 || g_dit || g_sb || g_frintts || g_lse || g_crc32 || g_flagm)
-    ILOG(kLoad, "software ARM64 instructions:%s%s%s%s%s%s%s%s%s%s%s%s%s", g_jscvt ? " JSCVT" : "",
+  if (g_jscvt || g_address_pac || g_generic_pac || g_rcpc || g_rcpc2 || g_sha3 || g_sha512 || g_dit || g_sb || g_frintts || g_lse || g_crc32 || g_flagm || g_fphp)
+    ILOG(kLoad, "software ARM64 instructions:%s%s%s%s%s%s%s%s%s%s%s%s%s%s", g_jscvt ? " JSCVT" : "",
          g_address_pac ? " address PAuth" : "", g_generic_pac ? " PACGA" : "",
          g_rcpc ? " RCpc" : "", g_rcpc2 ? " RCpc2" : "", g_sha3 ? " SHA3" : "", g_sha512 ? " SHA512" : "", g_dit ? " DIT" : "", g_sb ? " SB" : "",
-         g_frintts ? " FRINTTS" : "", g_lse ? " LSE(experimental)" : "", g_crc32 ? " CRC32" : "", g_flagm ? " FlagM" : "");
+         g_frintts ? " FRINTTS" : "", g_lse ? " LSE(experimental)" : "", g_crc32 ? " CRC32" : "", g_flagm ? " FlagM" : "", g_fphp ? " FP16" : "");
 }
 
 // The host lets a guest read these counters only where its kernel enables them at EL0 (CNTKCTL_EL1),
@@ -728,6 +1009,7 @@ bool emulate(ucontext_t* uc) {
   if (g_lse && lse_atomic(m, insn)) return true;
   if (g_crc32 && (insn & 0x7fe0e000u) == 0x1ac04000u && crc32(m, insn)) return true;
   if (g_flagm && flagm(m, insn)) return true;
+  if (g_fphp && fp16_scalar(m, insn)) return true;
   if (!g_jscvt && !g_address_pac && !g_generic_pac && !g_rcpc && !g_rcpc2 && !g_sha3 && !g_sha512) return false;
   if (plain_forms::plain_form(insn, lacks()) && rewrite_page(m.pc)) return true;
   if (g_jscvt && (insn & 0xfffffc00u) == 0x1e7e0000u)
@@ -750,58 +1032,6 @@ bool emulate(ucontext_t* uc) {
     return rcpc2(m, insn);
   if (g_address_pac && address_pac(m, insn)) return true;
   return rewritten_meanwhile(m.pc);
-}
-
-// Optional ARMv8.0 CRC32/CRC32C (used heavily by APFS/newfs_apfs) and ARMv8.4 FlagM fallbacks.
-bool crc32(mcontext_t& m, uint32_t insn) {
-  const bool sf = (insn >> 31) != 0;
-  const unsigned sz = (insn >> 10) & 3u;
-  if (sf ? (sz != 3u) : (sz == 3u)) return false;
-  const bool castagnoli = (insn & (1u << 12)) != 0;
-  const unsigned rm = (insn >> 16) & 31u;
-  const unsigned rn = (insn >> 5) & 31u;
-  const unsigned rd = insn & 31u;
-  uint32_t crc = rn == 31u ? 0u : static_cast<uint32_t>(m.regs[rn]);
-  const uint64_t val = rm == 31u ? 0ull : m.regs[rm];
-  const unsigned nbytes = 1u << sz;
-  const uint32_t poly = castagnoli ? 0x82f63b78u : 0xedb88320u;
-  for (unsigned b = 0; b < nbytes; ++b) {
-    crc ^= static_cast<uint32_t>((val >> (8u * b)) & 0xffu);
-    for (int i = 0; i < 8; ++i) crc = (crc & 1u) ? ((crc >> 1) ^ poly) : (crc >> 1);
-  }
-  if (rd != 31u) m.regs[rd] = crc;
-  m.pc += 4;
-  return true;
-}
-
-bool flagm(mcontext_t& m, uint32_t insn) {
-  if (insn == 0xd500401fu) {  // CFINV
-    m.pstate ^= 1ull << 29;
-    m.pc += 4;
-    return true;
-  }
-  if ((insn & 0xffffbc1fu) == 0x3a00080du) {  // SETF8 / SETF16
-    const bool is16 = (insn & (1u << 14)) != 0;
-    const unsigned rn = (insn >> 5) & 31u;
-    const uint32_t v = rn == 31u ? 0u : static_cast<uint32_t>(m.regs[rn]);
-    const uint64_t n = is16 ? ((v >> 15) & 1u) : ((v >> 7) & 1u);
-    const uint64_t z = ((is16 ? (v & 0xffffu) : (v & 0xffu)) == 0) ? 1u : 0u;
-    const uint64_t ov = is16 ? (((v >> 16) ^ (v >> 15)) & 1u) : (((v >> 8) ^ (v >> 7)) & 1u);
-    m.pstate = (m.pstate & ~0xd0000000ull) | (n << 31) | (z << 30) | (ov << 28);
-    m.pc += 4;
-    return true;
-  }
-  if ((insn & 0xffe07c10u) == 0xba000400u) {  // RMIF
-    const unsigned rn = (insn >> 5) & 31u;
-    const int shift = static_cast<int>((insn >> 15) & 63u);
-    const uint64_t mask = insn & 0xfu;
-    const uint64_t val = rn == 31u ? 0ull : m.regs[rn];
-    const uint64_t nzcv = std::rotr(val, shift) & 0xfu;
-    m.pstate = (m.pstate & ~(mask << 28)) | ((nzcv & mask) << 28);
-    m.pc += 4;
-    return true;
-  }
-  return false;
 }
 
 }  // namespace idroid::isa_compat
