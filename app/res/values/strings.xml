@@ -26,6 +26,7 @@
     <string name="device_cpu">Processor</string>
     <string name="device_cpu_ok">Has the instructions iOS uses</string>
     <string name="device_cpu_emulated">Without %1$s: done in software. iOS may start more slowly.</string>
+    <string name="device_cpu_lse_warn">Without %1$s: experimental software LSE fallback enabled. May be slow (performance not guaranteed).</string>
     <string name="device_cpu_bad">Missing: %1$s. iOS cannot run on this processor.</string>
     <string name="device_cpu_not64">Not a 64-bit ARM processor. iOS cannot run on it.</string>
     <string name="device_kernel">Linux kernel</string>

@@ -428,6 +428,7 @@ class SetupActivity : ScreenActivity() {
     private fun collectWarnings(): List<String> {
         val s = seen
         val out = mutableListOf<String>()
+        if (cpu.experimental != null) out += "CPU: missing ${cpu.experimental} (experimental software LSE fallback — slow, performance not guaranteed)"
         if (cpu.emulated != null) out += "CPU: missing ${cpu.emulated} (software fallback, may start more slowly)"
         if (kernelOk && kernelBelow513) out += "Linux kernel ${Setup.kernelRelease().substringBefore('-')}: 5.13+ recommended (5.10 GKI backport caveat)"
         val sold = DeviceTier.soldMemoryGb(Setup.totalMemory(this))
@@ -495,7 +496,7 @@ class SetupActivity : ScreenActivity() {
                 getString(R.string.device_cpu),
                 processorDetail(),
                 Tile(Signs.Processor, if (cpu.missingRequired != null) Hue.Red else Hue.Blue),
-                if (cpu.missingRequired != null) Mark.FAILED else if (cpu.emulated != null) Mark.WARNING else Mark.OK,
+                if (cpu.missingRequired != null) Mark.FAILED else if (cpu.experimental != null || cpu.emulated != null) Mark.WARNING else Mark.OK,
             ),
             badgeItem(
                 getString(R.string.device_kernel),
@@ -609,10 +610,15 @@ class SetupActivity : ScreenActivity() {
 
     private fun processorDetail(): CharSequence {
         val missing = cpu.missingRequired
+        val experimental = cpu.experimental
         val emulated = cpu.emulated
         return when {
             missing == "" -> words(R.string.device_cpu_not64)
             missing != null -> words(R.string.device_cpu_bad, missing)
+            experimental != null -> if (emulated != null)
+                "${getString(R.string.device_cpu_lse_warn, experimental)}\n${words(R.string.device_cpu_emulated, emulated)}"
+            else
+                getString(R.string.device_cpu_lse_warn, experimental)
             emulated != null -> words(R.string.device_cpu_emulated, emulated)
             else -> words(R.string.device_cpu_ok)
         }

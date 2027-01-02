@@ -47,8 +47,10 @@ final class Setup {
         return storageNeededWhole(c) - FirmwareDownload.total(c);
     }
 
-    /** The processor's features ikernel needs (README): LSE atomics. */
-    private static final String[] CPU_REQUIRED = {"atomics"};
+    /** Required CPU features for native execution; LSE atomics use an experimental software fallback when missing. */
+    private static final String[] CPU_REQUIRED = {};
+    /** Experimental software trap fallback (slow on ARMv8.0 CPUs without LSE). */
+    private static final String[] CPU_EXPERIMENTAL = {"atomics"};
     /** Those it can do without: rewritten in the shared cache, the rest done in software. */
     private static final String[] CPU_EMULATED = {"lrcpc", "jscvt", "paca", "pacg", "sha3"};
 
@@ -104,12 +106,15 @@ final class Setup {
         final String missingRequired;
         /** The features done without, or null. */
         final String emulated;
+        /** Missing features using experimental slow software fallback (e.g. LSE atomics), or null. */
+        final String experimental;
         /** Whether key control is needed. Null if the CPU features could not be read. */
         final Boolean pauth;
 
-        CpuCheck(String missingRequired, String emulated, Boolean pauth) {
+        CpuCheck(String missingRequired, String emulated, String experimental, Boolean pauth) {
             this.missingRequired = missingRequired;
             this.emulated = emulated;
+            this.experimental = experimental;
             this.pauth = pauth;
         }
     }
@@ -117,7 +122,7 @@ final class Setup {
     static CpuCheck checkCpu() {
         boolean arm64 = false;
         for (String abi : Build.SUPPORTED_64_BIT_ABIS) arm64 |= abi.equals("arm64-v8a");
-        if (!arm64) return new CpuCheck("", null, true);
+        if (!arm64) return new CpuCheck("", null, null, true);
         List<String> have = new ArrayList<>();
         try (BufferedReader r = new BufferedReader(new FileReader("/proc/cpuinfo"))) {
             for (String line; (line = r.readLine()) != null; ) {
@@ -126,11 +131,11 @@ final class Setup {
                 break;
             }
         } catch (IOException e) {
-            return new CpuCheck(null, null, null);  // unknown: do not assume PAuth
+            return new CpuCheck(null, null, null, null);  // unknown: do not assume PAuth
         }
-        if (have.isEmpty()) return new CpuCheck(null, null, null);
+        if (have.isEmpty()) return new CpuCheck(null, null, null, null);
         return new CpuCheck(missingFeatures(have, CPU_REQUIRED), missingFeatures(have, CPU_EMULATED),
-                have.contains("paca"));
+                missingFeatures(have, CPU_EXPERIMENTAL), have.contains("paca"));
     }
 
     private static String missingFeatures(List<String> have, String[] features) {

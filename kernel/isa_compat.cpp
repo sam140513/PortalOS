@@ -30,7 +30,7 @@
 namespace idroid::isa_compat {
 namespace {
 
-bool g_jscvt, g_address_pac, g_generic_pac, g_rcpc, g_rcpc2, g_sha3, g_sha512, g_dit, g_sb, g_frintts;
+bool g_jscvt, g_address_pac, g_generic_pac, g_rcpc, g_rcpc2, g_sha3, g_sha512, g_dit, g_sb, g_frintts, g_lse;
 std::atomic<bool> g_cntpct{false};
 bool g_pacga_stubs = true;
 bool g_soft_pacga = false;
@@ -386,6 +386,170 @@ bool sha3(mcontext_t& m, uint32_t insn) {
   return true;
 }
 
+// Experimental clean-room software fallback for ARMv8.1 LSE atomics on ARMv8.0 CPUs lacking
+// HWCAP_ATOMICS (e.g. Cortex-A53/A73). Encodings follow the public ARMv8 Architecture Reference
+// Manual; operations compile to baseline ARMv8.0 LL/SC loops (ldxr/stxr, ldxp/stxp).
+// Never entered on hosts with hardware LSE.
+int lse_order(bool acquire, bool release) {
+  if (acquire && release) return __ATOMIC_ACQ_REL;
+  if (acquire) return __ATOMIC_ACQUIRE;
+  if (release) return __ATOMIC_RELEASE;
+  return __ATOMIC_RELAXED;
+}
+
+template <typename T>
+T lse_rmw(uintptr_t addr, unsigned opc, bool o3, T arg, int order) {
+  using S = std::make_signed_t<T>;
+  auto* ptr = reinterpret_cast<T*>(addr);
+  if (o3) return __atomic_exchange_n(ptr, arg, order);
+  switch (opc) {
+    case 0: return __atomic_fetch_add(ptr, arg, order);
+    case 1: return __atomic_fetch_and(ptr, static_cast<T>(~arg), order);
+    case 2: return __atomic_fetch_xor(ptr, arg, order);
+    case 3: return __atomic_fetch_or(ptr, arg, order);
+    default: {
+      T old_v = __atomic_load_n(ptr, __ATOMIC_RELAXED);
+      for (;;) {
+        T next_v = old_v;
+        if (opc == 4) next_v = static_cast<S>(arg) > static_cast<S>(old_v) ? arg : old_v;
+        else if (opc == 5) next_v = static_cast<S>(arg) < static_cast<S>(old_v) ? arg : old_v;
+        else if (opc == 6) next_v = arg > old_v ? arg : old_v;
+        else next_v = arg < old_v ? arg : old_v;
+        if (__atomic_compare_exchange_n(ptr, &old_v, next_v, /*weak=*/true, order, __ATOMIC_RELAXED))
+          return old_v;
+      }
+    }
+  }
+}
+
+template <typename T>
+T lse_cas(uintptr_t addr, T expected, T desired, int order) {
+  auto* ptr = reinterpret_cast<T*>(addr);
+  const int fail_order = (order == __ATOMIC_ACQ_REL || order == __ATOMIC_ACQUIRE)
+                             ? __ATOMIC_ACQUIRE
+                             : __ATOMIC_RELAXED;
+  __atomic_compare_exchange_n(ptr, &expected, desired, /*weak=*/false, order, fail_order);
+  return expected;
+}
+
+bool lse_atomic(mcontext_t& m, uint32_t insn) {
+  // Atomic memory operations: LD{ADD,CLR,EOR,SET,SMAX,SMIN,UMAX,UMIN} / ST<op> / SWP
+  if ((insn & 0x3f200c00u) == 0x38200000u) {
+    const bool o3 = (insn & (1u << 15)) != 0;
+    const unsigned opc = (insn >> 12) & 7u;
+    if (o3 && opc != 0) return false;  // Exclude LDAPR and reserved encodings.
+    const unsigned size = insn >> 30;
+    const size_t bytes = size_t{1} << size;
+    const unsigned rs = (insn >> 16) & 31u;
+    const unsigned rn = (insn >> 5) & 31u;
+    const unsigned rt = insn & 31u;
+    const bool acquire = (insn & (1u << 23)) != 0 && rt != 31u;  // ST<op> ignores Acquire.
+    const bool release = (insn & (1u << 22)) != 0;
+    const uint64_t addr = rn == 31u ? m.sp : m.regs[rn];
+    if (addr & (bytes - 1u)) return false;
+    uint8_t probe[8];
+    if (!trap::copy_in(probe, addr, bytes)) return false;
+    const uint64_t arg = rs == 31u ? 0 : m.regs[rs];
+    const int order = lse_order(acquire, release);
+    uint64_t old_v = 0;
+    switch (size) {
+      case 0: old_v = lse_rmw<uint8_t>(addr, opc, o3, static_cast<uint8_t>(arg), order); break;
+      case 1: old_v = lse_rmw<uint16_t>(addr, opc, o3, static_cast<uint16_t>(arg), order); break;
+      case 2: old_v = lse_rmw<uint32_t>(addr, opc, o3, static_cast<uint32_t>(arg), order); break;
+      case 3: old_v = lse_rmw<uint64_t>(addr, opc, o3, arg, order); break;
+    }
+    if (rt != 31u) m.regs[rt] = old_v;
+    m.pc += 4;
+    return true;
+  }
+  // Compare-and-swap: CAS/CASA/CASL/CASAL (B/H/W/X)
+  if ((insn & 0x3fe07c00u) == 0x08a07c00u) {
+    const unsigned size = insn >> 30;
+    const size_t bytes = size_t{1} << size;
+    const bool acquire = (insn & (1u << 22)) != 0;
+    const bool release = (insn & (1u << 15)) != 0;
+    const unsigned rs = (insn >> 16) & 31u;
+    const unsigned rn = (insn >> 5) & 31u;
+    const unsigned rt = insn & 31u;
+    const uint64_t addr = rn == 31u ? m.sp : m.regs[rn];
+    if (addr & (bytes - 1u)) return false;
+    uint8_t probe[8];
+    if (!trap::copy_in(probe, addr, bytes)) return false;
+    const uint64_t exp_v = rs == 31u ? 0 : m.regs[rs];
+    const uint64_t des_v = rt == 31u ? 0 : m.regs[rt];
+    const int order = lse_order(acquire, release);
+    uint64_t old_v = 0;
+    switch (size) {
+      case 0: old_v = lse_cas<uint8_t>(addr, static_cast<uint8_t>(exp_v), static_cast<uint8_t>(des_v), order); break;
+      case 1: old_v = lse_cas<uint16_t>(addr, static_cast<uint16_t>(exp_v), static_cast<uint16_t>(des_v), order); break;
+      case 2: old_v = lse_cas<uint32_t>(addr, static_cast<uint32_t>(exp_v), static_cast<uint32_t>(des_v), order); break;
+      case 3: old_v = lse_cas<uint64_t>(addr, exp_v, des_v, order); break;
+    }
+    if (rs != 31u) m.regs[rs] = old_v;
+    m.pc += 4;
+    return true;
+  }
+  // Compare-and-swap pair: CASP/CASPA/CASPL/CASPAL (W pair = 8B, X pair = 16B)
+  if ((insn & 0xbfe07c00u) == 0x08207c00u) {
+    const bool wide = (insn & (1u << 30)) != 0;
+    const size_t bytes = wide ? 16u : 8u;
+    const bool acquire = (insn & (1u << 22)) != 0;
+    const bool release = (insn & (1u << 15)) != 0;
+    const unsigned rs = (insn >> 16) & 31u;
+    const unsigned rn = (insn >> 5) & 31u;
+    const unsigned rt = insn & 31u;
+    if ((rs & 1u) || (rt & 1u)) return false;
+    const uint64_t addr = rn == 31u ? m.sp : m.regs[rn];
+    if (addr & (bytes - 1u)) return false;
+    uint8_t probe[16];
+    if (!trap::copy_in(probe, addr, bytes)) return false;
+    const uint64_t exp_lo = rs >= 30u ? (rs == 30u ? m.regs[30] : 0) : m.regs[rs];
+    const uint64_t exp_hi = rs >= 30u ? 0 : m.regs[rs + 1u];
+    const uint64_t des_lo = rt >= 30u ? (rt == 30u ? m.regs[30] : 0) : m.regs[rt];
+    const uint64_t des_hi = rt >= 30u ? 0 : m.regs[rt + 1u];
+    if (!wide) {
+      const uint64_t exp_p = (exp_lo & 0xffffffffull) | ((exp_hi & 0xffffffffull) << 32);
+      const uint64_t des_p = (des_lo & 0xffffffffull) | ((des_hi & 0xffffffffull) << 32);
+      const uint64_t old_p = lse_cas<uint64_t>(addr, exp_p, des_p, lse_order(acquire, release));
+      if (rs != 31u) m.regs[rs] = old_p & 0xffffffffull;
+      if (rs + 1u < 31u) m.regs[rs + 1u] = old_p >> 32;
+      m.pc += 4;
+      return true;
+    }
+#if defined(__aarch64__)
+    uint64_t old_lo = 0, old_hi = 0;
+    uint32_t status = 0;
+    do {
+      if (acquire)
+        asm volatile("ldaxp %0, %1, [%2]" : "=&r"(old_lo), "=&r"(old_hi) : "r"(addr) : "memory");
+      else
+        asm volatile("ldxp %0, %1, [%2]" : "=&r"(old_lo), "=&r"(old_hi) : "r"(addr) : "memory");
+      if (old_lo != exp_lo || old_hi != exp_hi) {
+        asm volatile("clrex" ::: "memory");
+        break;
+      }
+      if (release)
+        asm volatile("stlxp %w0, %1, %2, [%3]"
+                     : "=&r"(status)
+                     : "r"(des_lo), "r"(des_hi), "r"(addr)
+                     : "memory");
+      else
+        asm volatile("stxp %w0, %1, %2, [%3]"
+                     : "=&r"(status)
+                     : "r"(des_lo), "r"(des_hi), "r"(addr)
+                     : "memory");
+    } while (status != 0);
+    if (rs != 31u) m.regs[rs] = old_lo;
+    if (rs + 1u < 31u) m.regs[rs + 1u] = old_hi;
+    m.pc += 4;
+    return true;
+#else
+    return false;
+#endif
+  }
+  return false;
+}
+
 }  // namespace
 
 bool emulates_address_pac() { return g_address_pac; }
@@ -407,14 +571,15 @@ void init() {
   g_dit = !(hwcap & HWCAP_DIT);
   g_sb = !(hwcap & HWCAP_SB);
   g_frintts = !(getauxval(AT_HWCAP2) & HWCAP2_FRINT);
+  g_lse = !(hwcap & HWCAP_ATOMICS);
   // (also where the processor has PACGA: the shared cache may ask for it all the same, see emulate())
   if (getrandom(g_generic_key.data(), sizeof g_generic_key, 0) != sizeof g_generic_key)
     fatal("cannot initialize software PACGA key");
-  if (g_jscvt || g_address_pac || g_generic_pac || g_rcpc || g_rcpc2 || g_sha3 || g_sha512 || g_dit || g_sb || g_frintts)
-    ILOG(kLoad, "software ARM64 instructions:%s%s%s%s%s%s%s%s%s%s", g_jscvt ? " JSCVT" : "",
+  if (g_jscvt || g_address_pac || g_generic_pac || g_rcpc || g_rcpc2 || g_sha3 || g_sha512 || g_dit || g_sb || g_frintts || g_lse)
+    ILOG(kLoad, "software ARM64 instructions:%s%s%s%s%s%s%s%s%s%s%s", g_jscvt ? " JSCVT" : "",
          g_address_pac ? " address PAuth" : "", g_generic_pac ? " PACGA" : "",
          g_rcpc ? " RCpc" : "", g_rcpc2 ? " RCpc2" : "", g_sha3 ? " SHA3" : "", g_sha512 ? " SHA512" : "", g_dit ? " DIT" : "", g_sb ? " SB" : "",
-         g_frintts ? " FRINTTS" : "");
+         g_frintts ? " FRINTTS" : "", g_lse ? " LSE(experimental)" : "");
 }
 
 // The host lets a guest read these counters only where its kernel enables them at EL0 (CNTKCTL_EL1),
@@ -502,6 +667,7 @@ bool emulate(ucontext_t* uc) {
   }
   if (g_frintts && (insn & 0xffbe7c00u) == 0x1e284000u)  // FRINT{32,64}{Z,X} Sd/Dd
     return frintts(m, insn);
+  if (g_lse && lse_atomic(m, insn)) return true;
   if (!g_jscvt && !g_address_pac && !g_generic_pac && !g_rcpc && !g_rcpc2 && !g_sha3 && !g_sha512) return false;
   if (plain_forms::plain_form(insn, lacks()) && rewrite_page(m.pc)) return true;
   if (g_jscvt && (insn & 0xfffffc00u) == 0x1e7e0000u)
