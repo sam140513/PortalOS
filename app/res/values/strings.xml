@@ -53,6 +53,7 @@
     <string name="device_abi_ok">%1$s (native 64-bit ARM)</string>
     <string name="device_abi_bad">%1$s (arm64-v8a required)</string>
     <string name="device_kernel_510_warn">%1$s — works via PAC backport; 5.13+ recommended</string>
+    <string name="device_kernel_legacy_warn">%1$s — experimental older-kernel fallback (4.19+ / 5.13+ recommended)</string>
     <string name="storage_card_title">Storage breakdown</string>
     <string name="storage_dl_label">Firmware download (Apple cloud)</string>
     <string name="storage_dl_hint">~11–13 GB for iOS (%1$s for this system)</string>

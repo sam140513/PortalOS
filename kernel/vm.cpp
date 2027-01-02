@@ -214,18 +214,38 @@ void clear_outside_nesting(uint64_t lo, uint64_t hi) {
 
 }  // namespace
 
+void* map_guest_fixed_noreplace(uint64_t lo, uint64_t len) {
+  void* target = reinterpret_cast<void*>(lo);
+  void* r = mmap(target, len, PROT_NONE,
+                 MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
+  if (r == target) return r;
+  // On Linux < 4.17 MAP_FIXED_NOREPLACE is either ignored (returning another address) or
+  // rejected with EINVAL/EOPNOTSUPP. Never use MAP_FIXED here so existing mappings stay safe.
+  if (r != MAP_FAILED) {
+    munmap(r, len);
+    return MAP_FAILED;
+  }
+  if (errno == EINVAL || errno == EOPNOTSUPP) {
+    r = mmap(target, len, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    if (r == target) return r;
+    if (r != MAP_FAILED) {
+      munmap(r, len);
+      errno = EEXIST;
+    }
+  }
+  return MAP_FAILED;
+}
+
 void reserve_all() {
   void* r = MAP_FAILED;
   if (identity::mac()) {
     for (uint64_t hi : {kGuestHiMac, kGuestHiMacFallback, kGuestHiMacLegacy}) {
       g_guest_hi = hi;
-      r = mmap(reinterpret_cast<void*>(kGuestLo), g_guest_hi - kGuestLo, PROT_NONE,
-               MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
+      r = map_guest_fixed_noreplace(kGuestLo, g_guest_hi - kGuestLo);
       if (r == reinterpret_cast<void*>(kGuestLo)) break;
     }
   } else {
-    r = mmap(reinterpret_cast<void*>(kGuestLo), g_guest_hi - kGuestLo, PROT_NONE,
-             MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
+    r = map_guest_fixed_noreplace(kGuestLo, g_guest_hi - kGuestLo);
   }
   if (r != reinterpret_cast<void*>(kGuestLo))
     fatal("cannot reserve the guest range %#llx..%#llx: %s", (unsigned long long)kGuestLo,

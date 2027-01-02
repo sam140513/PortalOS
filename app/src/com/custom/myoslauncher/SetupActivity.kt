@@ -120,6 +120,7 @@ class SetupActivity : ScreenActivity() {
     private val abiName by lazy { Setup.primaryArm64Abi() }
     private val kernelOk by lazy { Setup.kernelOk(cpu.pauth) }
     private val kernelBelow513 by lazy { Setup.isKernelBelow513(Setup.kernelRelease()) }
+    private val kernelBelow419 by lazy { Setup.isKernelBelow419(Setup.kernelRelease()) }
     private val gpuHw by lazy { Setup.gpuHardwareSummary(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -430,7 +431,8 @@ class SetupActivity : ScreenActivity() {
         val out = mutableListOf<String>()
         if (cpu.experimental != null) out += "CPU: missing ${cpu.experimental} (experimental software LSE fallback — slow, performance not guaranteed)"
         if (cpu.emulated != null) out += "CPU: missing ${cpu.emulated} (software fallback, may start more slowly)"
-        if (kernelOk && kernelBelow513) out += "Linux kernel ${Setup.kernelRelease().substringBefore('-')}: 5.13+ recommended (5.10 GKI backport caveat)"
+        if (kernelOk && kernelBelow419) out += "Linux kernel ${Setup.kernelRelease().substringBefore('-')}: older kernel compatibility fallback enabled (experimental, 4.4–4.14 untested on hardware)"
+        else if (kernelOk && kernelBelow513) out += "Linux kernel ${Setup.kernelRelease().substringBefore('-')}: 5.13+ recommended (5.10 GKI backport caveat)"
         val sold = DeviceTier.soldMemoryGb(Setup.totalMemory(this))
         if (sold in 5..7) out += "Memory: ${sold} GB detected (8 GB+ recommended for smooth multitasking)"
         val v = verdict()
@@ -627,6 +629,7 @@ class SetupActivity : ScreenActivity() {
     private fun kernelDetail(): CharSequence {
         val release = Setup.kernelRelease().substringBefore('-')
         return when {
+            kernelOk && kernelBelow419 -> getString(R.string.device_kernel_legacy_warn, release)
             kernelOk && kernelBelow513 -> getString(R.string.device_kernel_510_warn, release)
             kernelOk -> getString(R.string.device_kernel_ok, release)
             cpu.pauth == true -> getString(R.string.device_kernel_bad_pac)
@@ -793,11 +796,13 @@ class SetupActivity : ScreenActivity() {
         return RowItem(
             getString(R.string.device_kernel),
             when {
+                kernelOk && kernelBelow419 -> getString(R.string.device_kernel_legacy_warn, release)
+                kernelOk && kernelBelow513 -> getString(R.string.device_kernel_510_warn, release)
                 kernelOk -> getString(R.string.device_kernel_ok, release)
                 cpu.pauth == true -> getString(R.string.device_kernel_bad_pac)
                 else -> getString(R.string.device_kernel_bad, release, Setup.kernelMinVersion(cpu.pauth))
             },
-            icon = Tile(Signs.Kernel, Hue.Slate), mark = if (kernelOk) Mark.OK else Mark.FAILED,
+            icon = Tile(Signs.Kernel, Hue.Slate), mark = if (!kernelOk) Mark.FAILED else if (kernelBelow513) Mark.WARNING else Mark.OK,
         )
     }
 

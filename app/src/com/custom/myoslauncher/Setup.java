@@ -150,16 +150,16 @@ final class Setup {
     }
 
     /**
-     * Without PAuth, 4.19 has MAP_FIXED_NOREPLACE and ikernel can run without pidfds.
-     * Otherwise the kernel needs PAC key control. When CPU features are unknown, use
-     * the upstream version as the fallback if the probe fails.
+     * Without PAuth, ikernel's guest reservation falls back when MAP_FIXED_NOREPLACE is absent
+     * (Linux 4.4+) and pidfds/openat2/MADV_POPULATE_READ are already optional. CPUs with PAuth
+     * still require kernel PAC key control (Linux 5.13+, or Android 5.10 GKI backport).
      */
     static String kernelMinVersion(Boolean pauth) {
-        return Boolean.FALSE.equals(pauth) ? "4.19" : "5.13";
+        return Boolean.FALSE.equals(pauth) ? "4.4" : "5.13";
     }
 
     static boolean kernelOk(Boolean pauth) {
-        if (Boolean.FALSE.equals(pauth)) return kernelVersionOk(kernelRelease(), 4, 19);
+        if (Boolean.FALSE.equals(pauth)) return kernelVersionOk(kernelRelease(), 4, 4);
         // 5.13+, or a kernel with the prctl backported (Android 5.10 GKI). No key is
         // selected, so this process's key state does not change.
         try {
@@ -186,6 +186,11 @@ final class Setup {
     /** True when the kernel is older than 5.13 (for example 5.10 GKI with backported PAC). */
     static boolean isKernelBelow513(String release) {
         return !kernelVersionOk(release, 5, 13);
+    }
+
+    /** True when the kernel is older than 4.19 (uses MAP_FIXED_NOREPLACE compatibility fallback). */
+    static boolean isKernelBelow419(String release) {
+        return !kernelVersionOk(release, 4, 19);
     }
 
     /** Primary ABI check: arm64-v8a is required to run guest iOS binaries natively. */
