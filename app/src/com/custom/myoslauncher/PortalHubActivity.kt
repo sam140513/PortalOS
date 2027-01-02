@@ -510,7 +510,7 @@ class PortalHubActivity : ScreenActivity() {
 
     @Composable
     private fun NativeDevicesSection(active: Device, overlay: Overlay) {
-        val allDevices = Device.listed()
+        val allDevices = Device.listed().filter { it != Device.PHONE_18 }
         val installedCount = allDevices.count { it.installed(this) }
         val items = allDevices.map { d ->
             val installed = d.installed(this)

@@ -235,7 +235,7 @@ enum Device {
      * from the nearest to it to the furthest.
      */
     static Device[] listed() {
-        return new Device[] {PHONE, PAD, MAC, WATCH, TV, HOMEVIEW, VISION};
+        return new Device[] {PHONE, PHONE_18, PAD, MAC, WATCH, TV, HOMEVIEW, VISION};
     }
 
     /** Whether this device's firmware is installed (Kernel.hasFirmware, for any device; makes no directory). */
